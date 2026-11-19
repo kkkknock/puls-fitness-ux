@@ -100,7 +100,7 @@ function seedDB(){
   const db={users:[],subs:[],sessions:[],bookings:[],att:{},history:[],payments:[],seq:{u:0,s:0,b:0,p:0,t:0}};
   const nid=(k,p)=>p+(++db.seq[k]);
   // пользователи (FR-02: уникальный email)
-  const client={id:nid('u','u'),name:'Алия Умарова',email:'client@puls.ru',pass:'demo',role:'client',initials:'АУ',trainerId:null};
+  const client={id:nid('u','u'),name:'Алия Смирнова',email:'client@puls.ru',pass:'demo',role:'client',initials:'АС',trainerId:null};
   const trainer={id:nid('u','u'),name:'Дмитрий Иванов',email:'trainer@puls.ru',pass:'demo',role:'trainer',initials:'ДИ',trainerId:'tr1'};
   const admin={id:nid('u','u'),name:'Администратор',email:'admin@puls.ru',pass:'demo',role:'admin',initials:'АД',trainerId:null};
   db.users=[client,trainer,admin];
@@ -144,6 +144,13 @@ function resetDB(){ DB=seedDB(); save(); location.hash='#/home'; route(); toast(
 let USER=null;
 try{ USER=JSON.parse(localStorage.getItem('puls_user')); }catch(e){}
 function setUser(u){ USER=u; localStorage.setItem('puls_user',JSON.stringify(u)); }
+/* Миграция: демо-клиент переименован — имя обновляется и в сохранённых данных */
+(function(){
+  const oldName='Алия Умарова', newName='Алия Смирнова'; let changed=false;
+  (DB.users||[]).forEach(u=>{ if(u.name===oldName){ u.name=newName; u.initials='АС'; changed=true; } });
+  if(changed) save();
+  if(USER&&USER.name===oldName){ USER.name=newName; USER.initials='АС'; setUser(USER); }
+})();
 function getSub(uid){ const s=DB.subs.find(x=>x.userId===uid&&x.status!=='cancelled'); if(!s)return null; const end=new Date(s.end+'T23:59:59'); s.status=(end>=new Date()&&s.visitsLeft>0)?'active':'expired'; return s; }
 function getTariff(id){ return TARIFFS_DEF.find(t=>t.id===id)||DB.tariffsCustom?.find(t=>t.id===id); }
 function trainerName(id){ const t=TRAINERS_DEF.find(x=>x.id===id); return t?t.name:'—'; }
