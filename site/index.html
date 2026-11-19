@@ -47,6 +47,7 @@
 </style>
 </head>
 <body>
+<div class="pulse-bg" id="pulseBg" aria-hidden="true"><i class="ecg"></i><i class="flat"></i></div>
 <div class="scr" style="min-height:100vh;display:flex;flex-direction:column;">
   <div id="topbar"></div>
   <div id="view" style="flex:1;padding-bottom:48px;"></div>
@@ -66,7 +67,17 @@ const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const fmtD=d=>DAYN[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()];
 const fmtS=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear();
 const fmtHM=d=>pad(d.getHours())+':'+pad(d.getMinutes());
-function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),4200);}
+function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),4200);pulseFx(kind);}
+/* Пульс в шапке страницы: ok — чаще, ошибка — замирает, обычное действие — спокойнее */
+function pulseFx(kind){
+  const el=document.getElementById('pulseBg'); if(!el) return;
+  el.classList.remove('is-fast','is-stop','is-calm');
+  if(kind==='ok') el.classList.add('is-fast');
+  else if(kind==='err') el.classList.add('is-stop');
+  else el.classList.add('is-calm');
+  clearTimeout(window.__pulseT);
+  window.__pulseT=setTimeout(()=>el.classList.remove('is-fast','is-stop','is-calm'), kind==='err'?3200:2800);
+}
 function sessStart(s){const [y,m,d]=s.date.split('-').map(Number);const [hh,mm]=s.time.split(':').map(Number);return new Date(y,m-1,d,hh,mm);}
 function sessEnd(s){const t=sessStart(s);return new Date(t.getTime()+(s.dur||60)*60000);}
 

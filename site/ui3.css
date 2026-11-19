@@ -79,10 +79,45 @@ button,input,select,textarea{font-family:inherit}
 /* ---------- 2. Каркас ---------- */
 .scr{width:100%;max-width:1440px;margin:0 auto}
 
+/* ---------- 2.1 Фоновый пульс (ЭКГ) ----------
+   fixed-слой поверх блоков, но ниже шапки (z-index 30 < 40),
+   поэтому видимая часть начинается ровно под линией хедера.
+   Анимация — только transform (дешёво), один SVG-тайл. */
+.pulse-bg{
+  position:fixed;left:0;right:0;top:0;height:240px;
+  z-index:30;pointer-events:none;overflow:hidden;
+  opacity:.42;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 55%,transparent 100%);
+          mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 55%,transparent 100%);
+  transition:opacity .45s ease;
+}
+.pulse-bg i{
+  position:absolute;left:0;top:0;bottom:0;width:calc(100% + 300px);
+  background-repeat:repeat-x;background-position:0 0;background-size:300px 100%;
+  transition:opacity .45s ease;
+}
+.pulse-bg .ecg{
+  background-image:url('img/pulse.svg');
+  animation:ecgMove 9s linear infinite;
+  will-change:transform;
+}
+.pulse-bg .flat{background-image:url('img/pulse-flat.svg');opacity:0}
+@keyframes ecgMove{
+  from{transform:translate3d(0,0,0)}
+  to{transform:translate3d(-300px,0,0)}
+}
+/* реакции на действия: успех — чаще, ошибка — замирает */
+.pulse-bg.is-calm .ecg{animation-duration:5.2s}
+.pulse-bg.is-fast{opacity:.46}
+.pulse-bg.is-fast .ecg{animation-duration:2.4s}
+.pulse-bg.is-stop{opacity:.34}
+.pulse-bg.is-stop .ecg{animation-play-state:paused;opacity:0}
+.pulse-bg.is-stop .flat{opacity:.55}
+
 /* Хедер: липкий, лёгкий, без блюра */
 #topbar{position:sticky;top:0;z-index:40}
 .topbar{
-  background:rgba(13,9,7,.94);
+  background:#0D0907;
   border-bottom-color:rgba(240,166,92,.30);
   transition:border-color .25s;
 }
@@ -290,6 +325,9 @@ a{color:var(--lime)}
 
 /* ---------- 7. Адаптив: мобильный ---------- */
 @media (max-width:760px){
+  /* Пульс ниже и незаметнее на телефоне */
+  .pulse-bg{height:220px;opacity:.34}
+  .pulse-bg .ecg{transition:none}
   /* Хедер в две строки: логотип + действия / меню с горизонтальным скроллом */
   .topbar{
     height:auto!important;min-height:58px;
