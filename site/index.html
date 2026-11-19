@@ -6,7 +6,7 @@
 <title>Фитнес-клуб «ПУЛЬС» — единая система</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="ui2.css">
 <link rel="stylesheet" href="ui3.css">
@@ -16,15 +16,15 @@
   .dt{width:64px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;border-radius:14px;background:var(--card);border:1px solid var(--border);cursor:pointer}
   .dt .dd{font-size:20px;font-weight:600}
   .dt .mm{font-size:12px;color:var(--text3)}
-  .dt.on{background:var(--lime);border-color:var(--lime)}
+  .dt.on{background:linear-gradient(135deg,#F9D08C,#EE9A4C);border-color:#F9D08C}
   .dt.on .dd,.dt.on .mm{color:var(--ondark)}
   .prog{display:flex;flex-direction:column;gap:6px}
   .ph2{height:150px;border-radius:14px;display:flex;align-items:flex-end;padding:14px;position:relative;overflow:hidden}
   .ph2 .em{position:absolute;right:10px;top:6px;font-size:56px;opacity:.35}
   .ph2 .nm{font-size:16px;font-weight:600;color:#fff}
-  .g-Yoga{background:linear-gradient(135deg,#2E3B25,#5A7142)} .g-HIIT{background:linear-gradient(135deg,#3E4A12,#8FA52A)}
-  .g-Pilates{background:linear-gradient(135deg,#22303A,#3E5A6B)} .g-Cycling{background:linear-gradient(135deg,#2A1A22,#6B3550)}
-  .g-Stretch{background:linear-gradient(135deg,#2A2A3A,#55557A)} .g-Str{background:linear-gradient(135deg,#3A2A14,#8A6430)}
+  .g-Yoga{background:linear-gradient(135deg,#7A3E1E,#C97E3E)} .g-HIIT{background:linear-gradient(135deg,#7A2F14,#E0703A)}
+  .g-Pilates{background:linear-gradient(135deg,#5A3428,#A96A4A)} .g-Cycling{background:linear-gradient(135deg,#6B2A22,#C05A48)}
+  .g-Stretch{background:linear-gradient(135deg,#4A3320,#A9855A)} .g-Str{background:linear-gradient(135deg,#3E2A18,#8A5A2A)}
   .heroMini{padding:0 40px;margin-top:36px;display:flex;align-items:center;gap:14px}
   .dlgWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}
   .krow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
@@ -33,9 +33,9 @@
   .back:hover{color:var(--lime)}
   .mk{display:flex;align-items:center;gap:10px}
   .mk .mbtn{padding:8px 14px;border-radius:10px;border:1.5px solid var(--border2);background:var(--card);color:var(--text2);font-size:13px;font-weight:600;cursor:pointer}
-  .mk .mbtn.on-p{background:var(--lime);border-color:var(--lime);color:var(--ondark)}
+  .mk .mbtn.on-p{background:linear-gradient(135deg,#F9D08C,#EE9A4C);border-color:#F9D08C;color:var(--ondark)}
   .mk .mbtn.on-a{background:#3A1410;border-color:var(--danger);color:var(--danger)}
-  .demo-hint{background:rgba(200,245,58,.07);border:1px dashed rgba(200,245,58,.35);border-radius:12px;padding:10px 14px;font-size:12px;color:var(--text2);line-height:1.7}
+  .demo-hint{background:rgba(240,166,92,.08);border:1px dashed rgba(240,166,92,.35);border-radius:12px;padding:10px 14px;font-size:12px;color:var(--text2);line-height:1.7}
   .toasts{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:10px;z-index:99}
   .toast{padding:14px 18px;border-radius:12px;background:var(--elev);border:1px solid var(--border2);font-size:14px;max-width:360px;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:tin .2s ease}
   .toast.ok{border-color:var(--lime)} .toast.err{border-color:var(--danger)}
@@ -231,7 +231,13 @@ function route(){
 
 /* ============ ОБЩИЕ БЛОКИ ============ */
 function chip(code){ return ''; }
-function phBlock(dir,big){ return `<div class="ph2 ${GRAD[dir]||'g-Yoga'}" ${big?'style="height:260px;border-radius:20px"':''}><div class="em">${EMOJI[dir]||'🏋️'}</div><div class="nm">${esc(dir)}</div></div>`; }
+const IMGS={'Йога':'yoga','HIIT':'hiit','Пилатес':'pilates','Сайклинг':'cycling','Стретчинг':'stretch','Силовая':'strength'};
+function phBlock(dir,big){
+  const f=IMGS[dir];
+  const art=f?`background-image:url('img/${f}.svg');background-size:cover;background-position:center;`:'';
+  const size=big?'height:260px;border-radius:20px;':'';
+  return `<div class="ph2 ${GRAD[dir]||'g-Yoga'}" style="${size}${art}">${f?'':`<div class="em">${EMOJI[dir]||'🏋️'}</div>`}<div class="nm">${esc(dir)}</div></div>`;
+}
 function seatsBar(sess){
   const left=sess.cap-activeBookings(sess.id).length, pct=Math.min(100,Math.round(activeBookings(sess.id).length/sess.cap*100));
   const full=left<1;
@@ -281,7 +287,7 @@ function vHome(){
       <div class="cc" style="cursor:pointer" data-go="#/schedule">${phBlock(d)}<div class="h3">${d}</div><div class="bs t2">${DB.sessions.filter(s=>s.dir===d).length} занятий на этой неделе</div></div>`).join('')}
     </div>
   </div>
-  <div class="cta" style="display:flex;align-items:center;gap:24px;margin:48px 40px 0;padding:36px 48px;border-radius:24px;background:var(--lime);">
+  <div class="cta" style="display:flex;align-items:center;gap:24px;margin:48px 40px 0;padding:36px 48px;border-radius:24px;">
     <div class="t" style="font-size:26px;font-weight:700;color:var(--ondark);flex:1;">Присоединяйтесь — выберите тариф и начните тренировки</div>
     <div class="btn btn-l btn-dark" data-go="#/tariffs">Выбрать тариф</div>
   </div>
@@ -293,7 +299,7 @@ function allTariffs(){ return TARIFFS_DEF.concat(DB.tariffsCustom||[]); }
 function vTariffs(){
   const ts=allTariffs();
   return `
-  <div class="hero" style="position:relative;height:300px;overflow:hidden;background:linear-gradient(120deg,#1A2413,#2E3B25);">
+  <div class="hero" style="position:relative;height:300px;overflow:hidden;background:linear-gradient(120deg,#3A1F0E,#7A3E1A 62%,#4E2A12);">
     <div style="position:relative;padding:64px 40px;display:flex;flex-direction:column;gap:12px;max-width:760px;">
       ${chip('UC-01 · US-02 · FR-03 · предусловие: клиент зарегистрирован')}
       <div class="disp2">Тарифы клуба</div>

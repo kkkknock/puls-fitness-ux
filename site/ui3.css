@@ -1,42 +1,95 @@
 /* =========================================================================
-   ui3.css — визуальная полировка, анимации и адаптив для сайта «ПУЛЬС»
+   ui3.css — тема «Бордо», полировка, анимации и адаптив сайта «ПУЛЬС»
    Подключается последним, переопределяет ui.css / ui2.css.
    Принципы:
+   - палитра: фон #0A0908, бордо #49111C, светлый #F2F4F3;
+   - шрифты: Unbounded (заголовки) + Manrope (текст), обе с кириллицей;
    - анимируем только transform / opacity (дешёво для GPU и мобилок);
    - никаких backdrop-filter и тяжёлых фильтров;
    - prefers-reduced-motion уважается;
    - адаптив: 1024 / 760 / 420 px.
    ========================================================================= */
 
+/* ---------- 0. Палитра «Тёплый закат» ---------- */
+:root{
+  /* базовые цвета: эспрессо + тёплый оранж + крем */
+  --bg:#0D0907;
+  --text:#F7F1E8;          /* кремовый */
+
+  /* производные поверхности — тёплые, с коричневым подтоном */
+  --surface:#150F0B;
+  --card:#1C1410;
+  --elev:#271B14;
+  --border:#33241B;
+  --border2:#4A3527;
+  --text2:#C0AE9C;
+  --text3:#89715F;
+
+  /* акцент для ссылок/иконок + «глубокий янтарь» для активных состояний */
+  --lime:#F0A65C;
+  --lime-h:#D2873F;
+  --ondark:#1A0F08;
+  --wine:#8A4A1F;
+  --wine-deep:#4E2A12;
+
+  --green:#7FC08A; --warn:#E8B143; --danger:#E06A55; --info:#7FB0DA;
+
+  --font-head:'Unbounded','Golos Text',sans-serif;
+  --font-body:'Manrope','Golos Text',sans-serif;
+
+  --r-card:20px; --r-field:12px; --r-btn:14px;
+}
+
 /* ---------- 1. База и фон ---------- */
+html,body{font-family:var(--font-body)}
 body{
   overflow-x:clip;
   background:
-    radial-gradient(1100px 520px at 88% -8%, rgba(200,245,58,.06), transparent 62%),
-    radial-gradient(820px 460px at -8% 12%, rgba(90,169,248,.045), transparent 58%),
+    radial-gradient(1050px 540px at 88% -10%, rgba(240,166,92,.13), transparent 64%),
+    radial-gradient(820px 460px at -8% 14%, rgba(232,138,60,.10), transparent 58%),
+    radial-gradient(700px 420px at 50% 110%, rgba(247,200,124,.05), transparent 60%),
     var(--bg);
 }
-::selection{background:rgba(200,245,58,.28);color:var(--text)}
+::selection{background:rgba(240,166,92,.35);color:#1A0F08}
 *:focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:6px}
+button,input,select,textarea{font-family:inherit}
 
 /* Скроллбар (десктоп) */
 @media (pointer:fine){
   ::-webkit-scrollbar{width:10px;height:10px}
-  ::-webkit-scrollbar-track{background:#0E100F}
-  ::-webkit-scrollbar-thumb{background:#2E352F;border-radius:8px;border:2px solid #0E100F}
-  ::-webkit-scrollbar-thumb:hover{background:#3C443D}
+  ::-webkit-scrollbar-track{background:#0D0907}
+  ::-webkit-scrollbar-thumb{background:#45301F;border-radius:8px;border:2px solid #0D0907}
+  ::-webkit-scrollbar-thumb:hover{background:#654426}
 }
+
+/* ---------- 1.1 Шрифты ---------- */
+/* Крупные заголовки — Unbounded (геометричный, «трендовый» гротеск) */
+.disp,.disp2,.h1,.h2,.logo .h3,.price .n{
+  font-family:var(--font-head);
+  font-weight:600;
+  letter-spacing:-.025em;
+}
+.disp,.disp2{font-weight:700}
+/* Мелкие заголовки и цифры — Manrope пожирнее: Unbounded на 20–22px слишком плотный */
+.h3{font-family:var(--font-body);font-weight:800;letter-spacing:-.015em}
+.stat .v{font-family:var(--font-head);font-weight:600;letter-spacing:-.03em}
+.dchip .dd,.dt .dd{font-family:var(--font-head);font-weight:600}
+.btn,.chipAnn,.cap{font-family:var(--font-body)}
 
 /* ---------- 2. Каркас ---------- */
 .scr{width:100%;max-width:1440px;margin:0 auto}
 
 /* Хедер: липкий, лёгкий, без блюра */
 #topbar{position:sticky;top:0;z-index:40}
-.topbar{background:rgba(11,13,12,.94);transition:border-color .25s}
+.topbar{
+  background:rgba(13,9,7,.94);
+  border-bottom-color:rgba(240,166,92,.30);
+  transition:border-color .25s;
+}
 
 /* Логотип */
 .logo .dot{
-  box-shadow:0 0 12px rgba(200,245,58,.75);
+  box-shadow:0 0 12px rgba(240,166,92,.85);
   animation:dotPulse 3.4s ease-in-out infinite;
 }
 .logo{cursor:pointer}
@@ -47,7 +100,7 @@ body{
 .nav a{position:relative;transition:color .18s;padding:4px 0}
 .nav a::after{
   content:"";position:absolute;left:0;right:100%;bottom:-4px;height:2px;
-  border-radius:2px;background:var(--lime);
+  border-radius:2px;background:linear-gradient(90deg,#F7C87C,var(--lime));
   transition:right .26s cubic-bezier(.22,.61,.36,1);
 }
 .nav a:hover{color:var(--text)}
@@ -64,13 +117,23 @@ body{
 }
 .btn:hover{transform:translateY(-1px)}
 .btn:active{transform:translateY(0) scale(.985)}
+/* главная кнопка — тёплый закатный градиент с тёмным текстом */
 .btn-primary{
-  background:linear-gradient(135deg,#D6FF57 0%,#C8F53A 45%,#B4E22C 100%);
+  background:linear-gradient(135deg,#F9D08C 0%,#F2A85C 48%,#E68A3A 100%);
   color:var(--ondark);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px rgba(232,138,60,.28);
 }
-.btn-primary:hover{box-shadow:0 10px 26px rgba(200,245,58,.28)}
+.btn-primary:hover{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),
+             0 14px 34px rgba(232,138,60,.42);
+}
 .btn-secondary:hover{border-color:var(--lime);color:var(--lime)}
-.btn-dark:hover{box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.btn-dark{
+  background:#1A0F08;
+  color:#F7C87C;
+  box-shadow:0 8px 22px rgba(0,0,0,.35);
+}
+.btn-dark:hover{box-shadow:0 12px 30px rgba(0,0,0,.45)}
 .btn-ghost:hover{color:var(--text)}
 
 /* ---------- 4. Карточки, панели, поля ---------- */
@@ -78,15 +141,21 @@ body{
   transition:transform .26s cubic-bezier(.22,.61,.36,1),
              box-shadow .26s ease,border-color .26s ease;
 }
-.cc{overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.022),transparent 42%),var(--card)}
+.cc{overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 42%),var(--card)}
 .cc .h3{transition:color .2s}
-.tariff.hot{box-shadow:0 0 0 1px rgba(200,245,58,.30),0 16px 44px rgba(200,245,58,.10)}
+.tariff.hot{
+  border-color:rgba(240,166,92,.65);
+  background:
+    radial-gradient(420px 200px at 100% 0%, rgba(232,138,60,.18), transparent 70%),
+    var(--card);
+  box-shadow:0 0 0 1px rgba(240,166,92,.28),0 18px 46px rgba(232,138,60,.16);
+}
 .pill{transition:transform .16s,background .2s,color .2s,border-color .2s}
 .pill:hover{border-color:var(--lime);color:var(--text)}
-.pill.on:hover{color:var(--ondark)}
+.pill.on:hover{color:var(--text)}
 .input{transition:border-color .2s,box-shadow .2s,background .2s}
 .input:hover{border-color:var(--border2)}
-.input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(200,245,58,.12)}
+.input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(240,166,92,.18)}
 select.input{cursor:pointer}
 
 /* Мягкие hover-эффекты — только там, где есть мышь */
@@ -94,40 +163,68 @@ select.input{cursor:pointer}
   .cc[data-go]:hover,.cc:hover{
     transform:translateY(-4px);
     border-color:var(--border2);
-    box-shadow:0 18px 44px rgba(0,0,0,.45);
+    box-shadow:0 18px 44px rgba(0,0,0,.5);
   }
   .cc:hover .h3{color:var(--lime)}
-  .tariff:hover{transform:translateY(-4px);border-color:var(--border2);box-shadow:0 18px 44px rgba(0,0,0,.4)}
-  .tariff.hot:hover{box-shadow:0 0 0 1px rgba(200,245,58,.45),0 20px 50px rgba(200,245,58,.16)}
+  .tariff:hover{transform:translateY(-4px);border-color:var(--border2);box-shadow:0 18px 44px rgba(0,0,0,.45)}
+  .tariff.hot:hover{box-shadow:0 0 0 1px rgba(240,166,92,.50),0 22px 54px rgba(232,138,60,.22)}
   .stat:hover{transform:translateY(-2px);border-color:var(--border2)}
   .brow[data-go]:hover{transform:translateX(3px);border-color:var(--lime)}
   .panel:hover{border-color:var(--border2)}
   .dt:hover{border-color:var(--border2)}
-  .dt.on:hover{border-color:var(--lime)}
+  .dt.on:hover{border-color:#F7C87C}
 }
+
+/* ---------- 4.1 Виджеты в палитре «Тёплый закат» ---------- */
+a{color:var(--lime)}
+.avatar{background:linear-gradient(135deg,#F7C87C,#E68A3A);color:var(--ondark)}
+.badge-solid{background:linear-gradient(135deg,#F7C87C,#EE9A4C);color:var(--ondark)}
+.badge-green{background:#1E2A1C;color:#9AD3A4}
+.badge-warn{background:#33240E;color:var(--warn)}
+.badge-danger{background:#361412;color:#F08A72}
+.badge-info{background:#132430;color:var(--info)}
+.pill.on{
+  background:linear-gradient(135deg,#F9D08C,#EE9A4C);
+  border-color:#F9D08C;
+  color:var(--ondark);
+  box-shadow:0 6px 18px rgba(232,138,60,.30);
+}
+.cb-on{background:linear-gradient(135deg,#F9D08C,#EE9A4C);color:var(--ondark)}
+.banner-ok{background:#1A2618}
+.banner-ok .ic{background:var(--green);color:#0C1A0E}
+.banner-err{background:#2C1512}
+.banner-pend{background:#2C2209}
+.tbl tr:hover td{background:rgba(240,166,92,.08)}
+.tbl .wrap{background:var(--surface)}
+.dlgWrap{background:rgba(13,9,7,.76)}
 
 /* Плашки-картинки направлений: лёгкий градиент для читаемости текста */
 .ph2::after{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.38));
+  background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.42));
 }
 .ph2 .nm{position:relative;z-index:1}
+/* на карточках название дублируется подписью ниже — внутри плашки не показываем */
+.cc .ph2 .nm{display:none}
+/* лёгкое свечение-обводка у подписей внутри плашек */
+.ph2{box-shadow:inset 0 0 0 1px rgba(242,244,243,.06)}
 
 /* Прогресс-бары */
 .bar>i{
-  background:linear-gradient(90deg,#A9D42C,#C8F53A);
+  background:linear-gradient(90deg,#F7C87C,#E68A3A);
   transition:width .7s cubic-bezier(.22,.61,.36,1);
 }
 
 /* CTA-блок на главной */
 .cta{
   position:relative;overflow:hidden;
-  background:linear-gradient(120deg,#D2FF4E 0%,#C8F53A 55%,#BCE92F 100%);
-  box-shadow:0 16px 44px rgba(200,245,58,.10);
+  background:linear-gradient(120deg,#F9D08C 0%,#F2A85C 52%,#E68A3A 100%);
+  color:var(--ondark);
+  box-shadow:0 20px 50px rgba(232,138,60,.22);
 }
 .cta::after{
   content:"";position:absolute;right:-60px;top:-80px;width:280px;height:280px;
-  border-radius:50%;background:rgba(255,255,255,.20);pointer-events:none;
+  border-radius:50%;background:rgba(255,255,255,.22);pointer-events:none;
 }
 .cta>*{position:relative;z-index:1}
 
@@ -145,8 +242,8 @@ select.input{cursor:pointer}
   to{opacity:1;transform:none}
 }
 @keyframes dotPulse{
-  0%,100%{box-shadow:0 0 8px rgba(200,245,58,.55);opacity:.9}
-  50%{box-shadow:0 0 16px rgba(200,245,58,.95);opacity:1}
+  0%,100%{box-shadow:0 0 8px rgba(240,166,92,.60);opacity:.9}
+  50%{box-shadow:0 0 16px rgba(240,166,92,1);opacity:1}
 }
 
 #view > *{animation:viewIn .40s cubic-bezier(.22,.61,.36,1) both}
@@ -169,7 +266,7 @@ select.input{cursor:pointer}
 
 /* Тосты */
 @keyframes tin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.toast{animation:tin .24s cubic-bezier(.22,.61,.36,1) both;box-shadow:0 10px 34px rgba(0,0,0,.5)}
+.toast{animation:tin .24s cubic-bezier(.22,.61,.36,1) both;box-shadow:0 10px 34px rgba(0,0,0,.55)}
 
 /* Плавная смена активных чипов/табов */
 .dt,.tabbar .ti,.mbtn{transition:background .2s,color .2s,border-color .2s,transform .16s}
@@ -234,7 +331,7 @@ select.input{cursor:pointer}
   .disp{font-size:34px!important;line-height:40px!important;letter-spacing:-1px!important}
   .disp2{font-size:28px!important;line-height:34px!important;letter-spacing:-.6px!important}
   .h1{font-size:28px!important;line-height:36px!important}
-  .h2{font-size:23px!important;line-height:30px!important}
+  .h2{font-size:22px!important;line-height:30px!important}
   .h3{font-size:20px!important;line-height:26px!important}
 
   /* Отступы секций */
