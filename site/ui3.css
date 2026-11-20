@@ -38,6 +38,7 @@
   --font-body:'Manrope','Golos Text',sans-serif;
 
   --r-card:20px; --r-field:12px; --r-btn:14px;
+  --hdr:96px;               /* высота шапки: под ней начинается пульс */
 }
 
 /* ---------- 1. База и фон ---------- */
@@ -80,39 +81,87 @@ button,input,select,textarea{font-family:inherit}
 .scr{width:100%;max-width:1440px;margin:0 auto}
 
 /* ---------- 2.1 Фоновый пульс (ЭКГ) ----------
-   fixed-слой поверх блоков, но ниже шапки (z-index 30 < 40),
-   поэтому видимая часть начинается ровно под линией хедера.
-   Анимация — только transform (дешёво), один SVG-тайл. */
-.pulse-bg{
-  position:fixed;left:0;right:0;top:0;height:240px;
-  z-index:30;pointer-events:none;overflow:hidden;
-  opacity:.42;
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 55%,transparent 100%);
-          mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 55%,transparent 100%);
-  transition:opacity .45s ease;
+   Не «бегущая строка»: линия живёт сокращениями. Каждый удар задаётся
+   из JS (Pulse в index.html) со случайным таймингом и амплитудой, поэтому
+   рисунок не повторяется как гифка.
+   Слой поверх блоков (z-index 30), но под шапкой (40): полоса начинается
+   ровно под нижней границей хедера. По бокам — вертикальные линии пульса. */
+.pulse-bg{position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden}
+.pulse-line,.pulse-flat{
+  position:absolute;top:var(--hdr);left:0;right:0;margin:0 auto;
+  width:100%;max-width:1440px;height:180px;
+  background-repeat:repeat-x;background-position:center;
+  background-size:300px 100%;
+  will-change:transform,opacity;
+  transition:opacity .5s ease;
 }
-.pulse-bg i{
-  position:absolute;left:0;top:0;bottom:0;width:calc(100% + 300px);
-  background-repeat:repeat-x;background-position:0 0;background-size:300px 100%;
-  transition:opacity .45s ease;
-}
-.pulse-bg .ecg{
+.pulse-line{
   background-image:url('img/pulse.svg');
-  animation:ecgMove 9s linear infinite;
-  will-change:transform;
+  opacity:.30;
+  transform-origin:50% 50%;
+  filter:drop-shadow(0 0 4px rgba(240,166,92,.60)) drop-shadow(0 0 15px rgba(240,166,92,.30));
+  -webkit-mask-image:radial-gradient(125% 108% at 50% 42%,#000 40%,rgba(0,0,0,.55) 70%,transparent 100%);
+          mask-image:radial-gradient(125% 108% at 50% 42%,#000 40%,rgba(0,0,0,.55) 70%,transparent 100%);
 }
-.pulse-bg .flat{background-image:url('img/pulse-flat.svg');opacity:0}
-@keyframes ecgMove{
-  from{transform:translate3d(0,0,0)}
-  to{transform:translate3d(-300px,0,0)}
+/* Мягкое свечение-ореол: размытая копия линии под чёткой */
+.pulse-line::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:inherit;background-size:inherit;background-position:inherit;background-repeat:inherit;
+  filter:blur(6px);opacity:.55;
 }
-/* реакции на действия: успех — чаще, ошибка — замирает */
-.pulse-bg.is-calm .ecg{animation-duration:5.2s}
-.pulse-bg.is-fast{opacity:.46}
-.pulse-bg.is-fast .ecg{animation-duration:2.4s}
-.pulse-bg.is-stop{opacity:.34}
-.pulse-bg.is-stop .ecg{animation-play-state:paused;opacity:0}
-.pulse-bg.is-stop .flat{opacity:.55}
+.pulse-flat{
+  background-image:url('img/pulse-flat.svg');
+  opacity:0;
+  filter:drop-shadow(0 0 6px rgba(240,166,92,.45));
+  -webkit-mask-image:radial-gradient(125% 108% at 50% 42%,#000 44%,transparent 100%);
+          mask-image:radial-gradient(125% 108% at 50% 42%,#000 44%,transparent 100%);
+}
+/* Сокращение: лёгкое сжатие по X + подъём по Y + вспышка свечения.
+   --sx/--sy/--sx2/--sy2 подставляет JS — каждый удар чуть другой. */
+.pulse-line.beat{animation:heartbeat .78s cubic-bezier(.2,.72,.3,1) both}
+@keyframes heartbeat{
+  0%{transform:scale(1,1);opacity:.30}
+  9%{transform:scale(var(--sx,.985),var(--sy,1.07));opacity:.48}
+  26%{transform:scale(.998,1.012);opacity:.32}
+  38%{transform:scale(var(--sx2,.992),var(--sy2,1.035));opacity:.42}
+  64%,100%{transform:scale(1,1);opacity:.30}
+}
+
+/* Вертикальный пульс по бокам сайта (в полях за контентом) */
+.pulse-side{
+  position:absolute;top:var(--hdr);bottom:0;
+  width:min(78px,calc((100% - 1440px)/2));
+  background:url('img/pulse-v.svg') repeat-y center/100% 300px;
+  opacity:.16;
+  filter:drop-shadow(0 0 7px rgba(240,166,92,.5));
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 13%,#000 87%,transparent 100%);
+          mask-image:linear-gradient(to bottom,transparent 0,#000 13%,#000 87%,transparent 100%);
+  transform-origin:50% 50%;
+  will-change:transform,opacity;
+  transition:opacity .5s ease;
+  display:none;
+}
+.pulse-side.l{left:0}
+.pulse-side.r{right:0}
+.pulse-side.beat{animation:sideBeat .9s cubic-bezier(.2,.72,.3,1) both}
+.pulse-side.flash{opacity:.34}
+@keyframes sideBeat{
+  0%{transform:scaleY(1)}
+  16%{transform:scaleY(var(--sy,.965))}
+  46%{transform:scaleY(.995)}
+  74%,100%{transform:scaleY(1)}
+}
+@media (min-width:1500px){.pulse-side{display:block}}
+
+/* Реакции на действия: успех — чаще и ярче, ошибка — замирает на ровной линии */
+.pulse-bg.is-fast .pulse-line{
+  opacity:.48;
+  filter:drop-shadow(0 0 6px rgba(240,166,92,.9)) drop-shadow(0 0 26px rgba(240,166,92,.55));
+}
+.pulse-bg.is-fast .pulse-side{opacity:.28}
+.pulse-bg.is-stop .pulse-line{opacity:0}
+.pulse-bg.is-stop .pulse-flat{opacity:.58}
+.pulse-bg.is-stop .pulse-side{opacity:0}
 
 /* Хедер: липкий, лёгкий, без блюра */
 #topbar{position:sticky;top:0;z-index:40}
@@ -325,9 +374,11 @@ a{color:var(--lime)}
 
 /* ---------- 7. Адаптив: мобильный ---------- */
 @media (max-width:760px){
-  /* Пульс ниже и незаметнее на телефоне */
-  .pulse-bg{height:220px;opacity:.34}
-  .pulse-bg .ecg{transition:none}
+  /* Пульс ниже и спокойнее на телефоне, боковые линии скрыты */
+  :root{--hdr:92px}
+  .pulse-line,.pulse-flat{height:140px;background-size:220px 100%}
+  .pulse-line{opacity:.24}
+  .pulse-line::before{display:none}
   /* Хедер в две строки: логотип + действия / меню с горизонтальным скроллом */
   .topbar{
     height:auto!important;min-height:58px;

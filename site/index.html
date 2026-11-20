@@ -47,7 +47,12 @@
 </style>
 </head>
 <body>
-<div class="pulse-bg" id="pulseBg" aria-hidden="true"><i class="ecg"></i><i class="flat"></i></div>
+<div class="pulse-bg" id="pulseBg" aria-hidden="true">
+  <div class="pulse-line"></div>
+  <div class="pulse-flat"></div>
+  <div class="pulse-side l"></div>
+  <div class="pulse-side r"></div>
+</div>
 <div class="scr" style="min-height:100vh;display:flex;flex-direction:column;">
   <div id="topbar"></div>
   <div id="view" style="flex:1;padding-bottom:48px;"></div>
@@ -68,16 +73,63 @@ const fmtD=d=>DAYN[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()];
 const fmtS=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear();
 const fmtHM=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),4200);pulseFx(kind);}
-/* Пульс в шапке страницы: ok — чаще, ошибка — замирает, обычное действие — спокойнее */
-function pulseFx(kind){
-  const el=document.getElementById('pulseBg'); if(!el) return;
-  el.classList.remove('is-fast','is-stop','is-calm');
-  if(kind==='ok') el.classList.add('is-fast');
-  else if(kind==='err') el.classList.add('is-stop');
-  else el.classList.add('is-calm');
-  clearTimeout(window.__pulseT);
-  window.__pulseT=setTimeout(()=>el.classList.remove('is-fast','is-stop','is-calm'), kind==='err'?3200:2800);
-}
+/* ===== Живой пульс: живёт сокращениями, а не «бегущей строкой» =====
+   ok      — ускоряется (успех: оплата, запись, вход, сохранение);
+   err     — замирает на ровной линии (ошибки: карта, нет мест, нельзя отменить);
+   прочее  — одно спокойное сокращение (обычные действия и переходы).
+   Каждый удар с рандомным таймингом/амплитудой, иногда «двойной удар». */
+const Pulse=(function(){
+  const bg=document.getElementById('pulseBg');
+  const mq=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const line=bg&&bg.querySelector('.pulse-line');
+  const sides=bg?Array.from(bg.querySelectorAll('.pulse-side')):[];
+  let mode='normal', timer=null, modeTimer=null;
+  function beat(strong){
+    if(!bg||mq.matches||mode==='stop') return;
+    const k=strong?1:.6;
+    if(line){
+      line.style.setProperty('--sx',(1-rnd(.014,.038)*k).toFixed(4));
+      line.style.setProperty('--sy',(1+rnd(.040,.090)*k).toFixed(4));
+      line.style.setProperty('--sx2',(1-rnd(.006,.018)*k).toFixed(4));
+      line.style.setProperty('--sy2',(1+rnd(.018,.048)*k).toFixed(4));
+      line.classList.remove('beat'); void line.offsetWidth; line.classList.add('beat');
+      clearTimeout(line.__t); line.__t=setTimeout(()=>line.classList.remove('beat'),780);
+    }
+    sides.forEach(s=>{
+      s.style.setProperty('--sy',(1-rnd(.015,.045)*(strong?1:.55)).toFixed(4));
+      s.classList.remove('beat','flash'); void s.offsetWidth;
+      s.classList.add('beat'); if(strong) s.classList.add('flash');
+      clearTimeout(s.__t); s.__t=setTimeout(()=>s.classList.remove('beat','flash'),900);
+    });
+  }
+  function loop(){
+    clearTimeout(timer);
+    if(mode==='stop'){ timer=setTimeout(loop,700); return; }
+    const fast=mode==='fast';
+    timer=setTimeout(()=>{
+      beat(Math.random()<(fast?.62:.34));
+      if(Math.random()<(fast?.55:.35)) setTimeout(()=>beat(Math.random()<.3),160+Math.random()*190);
+      loop();
+    }, fast?rnd(340,720):rnd(1150,2600));
+  }
+  function setMode(m){
+    mode=m;
+    if(!bg) return;
+    bg.classList.remove('is-fast','is-stop');
+    if(m==='fast') bg.classList.add('is-fast');
+    if(m==='stop') bg.classList.add('is-stop');
+  }
+  function set(kind){
+    clearTimeout(modeTimer);
+    if(kind==='ok'){ setMode('fast'); modeTimer=setTimeout(()=>setMode('normal'),2600); }
+    else if(kind==='err'){ setMode('stop'); modeTimer=setTimeout(()=>setMode('normal'),3200); }
+    else beat(false);
+  }
+  if(bg && !mq.matches) loop();
+  return {set,beat};
+})();
+function pulseFx(kind){ Pulse.set(kind); }
 function sessStart(s){const [y,m,d]=s.date.split('-').map(Number);const [hh,mm]=s.time.split(':').map(Number);return new Date(y,m-1,d,hh,mm);}
 function sessEnd(s){const t=sessStart(s);return new Date(t.getTime()+(s.dur||60)*60000);}
 
@@ -386,7 +438,8 @@ function paySubmit(e,tariffId){
   const status=num.startsWith('9')?'pending':num.startsWith('0')?'declined':'paid';
   const p={id:'p'+(++DB.seq.p),userId:USER.id,tariffId,amount:t.price,status,date:dkey(new Date())};
   DB.payments.push(p);
-  if(status==='paid') applySub(USER.id,t);
+  if(status==='paid'){ applySub(USER.id,t); pulseFx('ok'); }
+  else if(status==='declined') pulseFx('err');
   save();
   location.hash='#/payres/'+p.id;
   return false;
@@ -480,7 +533,7 @@ ACT.confirmBook=el=>{
   const s=DB.sessions.find(x=>x.id===el.getAttribute('data-id'));
   const chk=canBook(s); if(!chk.ok){ closeModal(); doBook(s.id); return; }
   DB.bookings.push({id:'b'+(++DB.seq.b),sessId:s.id,userId:USER.id,created:Date.now(),status:'active'});
-  const sub=getSub(USER.id); sub.visitsLeft--; save(); closeModal();
+  const sub=getSub(USER.id); sub.visitsLeft--; save(); closeModal(); pulseFx('ok');
   location.hash='#/booked/'+DB.bookings[DB.bookings.length-1].id;
 };
 function vBooked(bid){
