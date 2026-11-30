@@ -47,11 +47,7 @@
 </style>
 </head>
 <body>
-<div class="pulse-bg" id="pulseBg" aria-hidden="true">
-  <canvas class="pulse-canvas" id="pulseCanvas"></canvas>
-  <div class="pulse-side l"></div>
-  <div class="pulse-side r"></div>
-</div>
+<div class="fx" id="fx" aria-hidden="true"></div>
 <div class="scr" style="min-height:100vh;display:flex;flex-direction:column;">
   <div id="topbar"></div>
   <div id="view" style="flex:1;padding-bottom:48px;"></div>
@@ -71,165 +67,79 @@ const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const fmtD=d=>DAYN[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()];
 const fmtS=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear();
 const fmtHM=d=>pad(d.getHours())+':'+pad(d.getMinutes());
-function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),4200);pulseFx(kind);}
-/* ===== Пульс-монитор как в больнице =====
-   Волна рождается у правого края и уезжает влево. По краям — ровная линия,
-   ближе к середине — комплекс P-QRS-T; переходы плавные (гауссовы пики),
-   поэтому волны «перетекают» друг в друга бесшовно.
-   Всё рисуется на canvas: это не готовая картинка, каждый сэмпл генерируется.
-   ok  — лента быстрее и ярче (успех: оплата, запись, вход, сохранение);
-   err — амплитуда гаснет, линия выравнивается (ошибки);
-   info — одно внеочередное сокращение (обычные действия). */
+function toast(msg,kind){
+  const t=document.createElement('div'); t.className='toast '+(kind||'');
+  t.innerHTML=`<span class="tico">${kind==='ok'?'✓':kind==='err'?'!':'•'}</span><span class="tmsg">${esc(msg)}</span><i class="tbar"></i>`;
+  $('#toasts').appendChild(t); setTimeout(()=>t.remove(),4200); pulseFx(kind);
+}
+/* ===== Фирменный пульс: тактильные акценты вместо ленты =====
+   Пульс проявляется не полосой на фоне, а деталями интерфейса:
+   удары логотипа, мягкая вспышка света, живой тост с таймером.
+   ok   — двойной удар: вспышка по экрану + логотип бьётся дважды;
+   err  — глухой одиночный удар, тёплая вспышка быстро гаснет;
+   info — одно спокойное сокращение логотипа.
+   Только transform/opacity, без постоянного rAF — дёшево для мобилок. */
 const Pulse=(function(){
-  const bg=document.getElementById('pulseBg');
-  const cv=document.getElementById('pulseCanvas');
-  if(!bg||!cv) return {set(){},beat(){}};
+  const fx=document.getElementById('fx');
   const mq=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
-  const ctx=cv.getContext('2d');
-  const sides=Array.from(bg.querySelectorAll('.pulse-side'));
-  const RND=(a,b)=>a+Math.random()*(b-a);
-  const SPEED=145;                  // скорость ленты, px/сек
-  let W=2,H=2,dpr=1;
-  let buf=null,startIdx=0,posF=0,envArr=null;
-  let worldIdx=0,nextBeat=0,beats=[];
-  let amp=1,ampTarget=1,speedMul=1;
-  let mode='normal',modeTimer=null,raf=0,last=0;
-
-  /* форма одного сокращения: s — 0..1 внутри комплекса */
-  function shape(s){
-    const g=(c,w,a)=>{const d=(s-c)/w;return a*Math.exp(-.5*d*d);};
-    return g(.200,.038,.13)    // P — маленький подъём
-         + g(.355,.013,-.12)   // Q — провал перед пиком
-         + g(.395,.017,1.00)   // R — высокий острый пик
-         + g(.440,.014,-.30)   // S — провал после пика
-         + g(.615,.058,.30);   // T — плавный подъём
+  let ta=0,tb=0;
+  function burst(kind){
+    if(!fx||mq.matches) return;
+    fx.classList.remove('ok','err'); void fx.offsetWidth;
+    fx.classList.add(kind==='err'?'err':'ok');
+    clearTimeout(ta); ta=setTimeout(()=>fx.classList.remove('ok'),1500);
+    clearTimeout(tb); tb=setTimeout(()=>fx.classList.remove('err'),1200);
   }
-
-  function onBeat(){
+  function beat(hard){
     if(mq.matches) return;
-    sides.forEach(s=>{
-      s.classList.remove('beat','flash'); void s.offsetWidth;
-      s.classList.add('beat'); if(Math.random()<.5) s.classList.add('flash');
-      clearTimeout(s.__t); s.__t=setTimeout(()=>s.classList.remove('beat','flash'),900);
-    });
+    const dot=document.querySelector('.logo .dot');
+    if(!dot) return;
+    dot.classList.remove('beat','beat-hard'); void dot.offsetWidth;
+    dot.classList.add(hard?'beat-hard':'beat');
+    clearTimeout(dot.__t); dot.__t=setTimeout(()=>dot.classList.remove('beat','beat-hard'),hard?1000:700);
   }
-
-  /* следующий сэмпл ленты (шаг 1 px) */
-  function nextVal(){
-    const idx=worldIdx++;
-    if(idx>=nextBeat){
-      const len=Math.round(RND(200,250));
-      beats.push({start:idx,len,amp:RND(.9,1.1)});
-      // пауза между волнами — примерно пол-экрана: пока одна уходит влево,
-      // справа уже рождается следующая, поэтому лента не «замирает»
-      nextBeat=idx+Math.max(len+40,Math.round(W*RND(.5,.68)));
-      onBeat();
-    }
-    let v=0;
-    for(let i=beats.length-1;i>=0;i--){
-      const b=beats[i], s=(idx-b.start)/b.len;
-      if(s>=0&&s<=1) v+=b.amp*shape(s);
-      else if(s>1) beats.splice(i,1);
-    }
-    // еле заметный «шум прибора», чтобы линия не была мёртвой
-    return v+(Math.random()-.5)*.006;
-  }
-
-  function fill(){
-    buf=new Float32Array(W+4);
-    worldIdx=0; startIdx=0; posF=0; beats=[]; nextBeat=Math.round(W*.5);
-    for(let i=0;i<buf.length;i++) buf[i]=nextVal();
-  }
-
-  /* «Купол» по ширине: справа — ровная линия, в середине — волна, слева — снова прямая */
-  function makeEnv(){
-    envArr=new Float32Array(W+1);
-    for(let x=0;x<=W;x++){
-      const d=Math.abs(x/W-.5);                       // 0 в центре, 0.5 у краёв
-      envArr[x]=d<=.08?1:d>=.30?0:.5+.5*Math.cos(Math.PI*(d-.08)/.22);
-    }
-  }
-
-  function draw(){
-    ctx.clearRect(0,0,W,H);
-    const base=H*.60, A=H*.30*amp, frac=posF-startIdx;
-    ctx.beginPath();
-    for(let x=0;x<=W;x++){
-      const f=x+frac, i=f|0, t=f-i;
-      const y=base-(buf[i]*(1-t)+buf[i+1]*t)*A*envArr[x];
-      if(x) ctx.lineTo(x,y); else ctx.moveTo(x,y);
-    }
-    ctx.lineJoin='round'; ctx.lineCap='round';
-    ctx.strokeStyle='rgba(240,166,92,.14)'; ctx.lineWidth=9;   ctx.stroke();
-    ctx.strokeStyle='rgba(240,166,92,.34)'; ctx.lineWidth=3.4; ctx.stroke();
-    ctx.strokeStyle='rgba(255,224,176,.95)'; ctx.lineWidth=1.5; ctx.stroke();
-
-    // «головка» ленты справа — мягкая светящаяся точка
-    const fE=W+frac, iE=fE|0, tE=fE-iE;
-    const yE=base-(buf[iE]*(1-tE)+buf[iE+1]*tE)*A*(envArr[W]||0);
-    const g=ctx.createRadialGradient(W-1,yE,0,W-1,yE,14);
-    g.addColorStop(0,'rgba(255,240,210,.75)');
-    g.addColorStop(.35,'rgba(255,214,150,.30)');
-    g.addColorStop(1,'rgba(240,166,92,0)');
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(W-1,yE,14,0,Math.PI*2); ctx.fill();
-  }
-
-  function frame(t){
-    if(!last) last=t;
-    let dt=(t-last)/1000; last=t;
-    if(dt>.1) dt=.1;
-    amp+=(ampTarget-amp)*Math.min(1,dt*5);
-    posF+=SPEED*speedMul*dt;
-    const need=(posF|0)-startIdx;
-    if(need>0){
-      if(need>=buf.length){ fill(); last=t; raf=requestAnimationFrame(frame); return; }
-      buf.copyWithin(0,need);
-      for(let i=buf.length-need;i<buf.length;i++) buf[i]=nextVal();
-      startIdx+=need;
-    }
-    draw();
-    raf=requestAnimationFrame(frame);
-  }
-
-  function layout(){
-    dpr=Math.min(2,window.devicePixelRatio||1);
-    const r=cv.getBoundingClientRect();
-    W=Math.max(2,Math.round(r.width));
-    H=Math.max(2,Math.round(r.height));
-    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    fill();
-    makeEnv();
-    if(mq.matches) draw();
-  }
-
-  function setMode(m){
-    mode=m;
-    bg.classList.toggle('is-fast',m==='fast');
-    bg.classList.toggle('is-stop',m==='stop');
-    if(m==='fast'){ ampTarget=1.12; speedMul=1.9; }
-    else if(m==='stop'){ ampTarget=0; speedMul=1; }
-    else { ampTarget=1; speedMul=1; }
-  }
-
-  function accent(){ nextBeat=Math.min(nextBeat,worldIdx); }   // внеочередное сокращение
-
   function set(kind){
-    clearTimeout(modeTimer);
-    if(kind==='ok'){ setMode('fast'); modeTimer=setTimeout(()=>setMode('normal'),2600); }
-    else if(kind==='err'){ setMode('stop'); modeTimer=setTimeout(()=>setMode('normal'),3200); }
-    else accent();
+    if(kind==='ok'){ burst('ok'); beat(true); }
+    else if(kind==='err'){ burst('err'); beat(false); }
+    else beat(false);
   }
-
-  layout();
-  window.addEventListener('resize',()=>{
-    cancelAnimationFrame(raf); layout();
-    if(!mq.matches){ last=0; raf=requestAnimationFrame(frame); }
-  });
-  if(!mq.matches) raf=requestAnimationFrame(frame);
-  return {set,beat:accent};
+  return {set,beat};
 })();
 function pulseFx(kind){ Pulse.set(kind); }
+
+/* Счётчики на главной: цифры «набегают» за ~0.9 с один раз при входе на экран */
+function animateCounts(){
+  const els=document.querySelectorAll('#view [data-num]');
+  if(!els.length) return;
+  const still=window.__still || (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  els.forEach(el=>{
+    const to=Number(el.getAttribute('data-num'))||0;
+    if(still||to===0||document.visibilityState!=='visible'){ el.textContent=to; return; }
+    const t0=performance.now(), dur=900;
+    function step(t){
+      const k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+      el.textContent=Math.round(to*e);
+      if(k<1) requestAnimationFrame(step);
+    }
+    el.textContent='0';
+    requestAnimationFrame(step);
+  });
+}
+
+/* «Тёплый прожектор» под курсором на карточках — только для мыши */
+(function(){
+  const fine=window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!fine||calm) return;
+  document.addEventListener('pointermove',e=>{
+    const c=e.target.closest('.cc,.tariff,.stat,.panel');
+    if(!c) return;
+    const r=c.getBoundingClientRect();
+    c.style.setProperty('--mx',(e.clientX-r.left)+'px');
+    c.style.setProperty('--my',(e.clientY-r.top)+'px');
+  },{passive:true});
+})();
+
 function sessStart(s){const [y,m,d]=s.date.split('-').map(Number);const [hh,mm]=s.time.split(':').map(Number);return new Date(y,m-1,d,hh,mm);}
 function sessEnd(s){const t=sessStart(s);return new Date(t.getTime()+(s.dur||60)*60000);}
 
@@ -389,17 +299,20 @@ function route(){
   const fn=views[p[0]]||v404;
   $('#view').innerHTML=fn(p[1]);
   if(p[0]==='schedule') renderScheduleGrid();
+  animateCounts();
   window.scrollTo(0,0);
 }
 
 /* ============ ОБЩИЕ БЛОКИ ============ */
 function chip(code){ return ''; }
 const IMGS={'Йога':'yoga','HIIT':'hiit','Пилатес':'pilates','Сайклинг':'cycling','Стретчинг':'stretch','Силовая':'strength'};
-function phBlock(dir,big){
+function phBlock(dir,big,file){
   const f=IMGS[dir];
-  const art=f?`background-image:url('img/${f}.svg');background-size:cover;background-position:center;`:'';
-  const size=big?'height:260px;border-radius:20px;':'';
-  return `<div class="ph2 ${GRAD[dir]||'g-Yoga'}" style="${size}${art}">${f?'':`<div class="em">${EMOJI[dir]||'🏋️'}</div>`}<div class="nm">${esc(dir)}</div></div>`;
+  const src=file||f;
+  const size=big?'height:340px;border-radius:20px;':'';
+  const pic=src?`<img class="phimg" src="img/${src}.jpg" alt="${esc(dir)}" loading="lazy" decoding="async"
+    onerror="if(this.dataset.fb){this.remove()}else{this.dataset.fb=1;this.src='img/${f}.svg'}">`:'';
+  return `<div class="ph2 ${GRAD[dir]||'g-Yoga'}" style="${size}">${pic}${src?'':`<div class="em">${EMOJI[dir]||'🏋️'}</div>`}<div class="nm">${esc(dir)}</div></div>`;
 }
 function seatsBar(sess){
   const left=sess.cap-activeBookings(sess.id).length, pct=Math.min(100,Math.round(activeBookings(sess.id).length/sess.cap*100));
@@ -437,16 +350,19 @@ function vHome(){
         <div class="btn btn-l btn-secondary" data-go="#/schedule">Смотреть расписание</div>
       </div>
       <div style="display:flex;gap:16px;">
-        <div class="stat" style="width:190px"><div class="l">Занятий сегодня</div><div class="v">${stats}</div><div class="d">в залах клуба</div></div>
-        <div class="stat" style="width:190px"><div class="l">Направлений</div><div class="v">${DIRS.length}</div><div class="d">йога · HIIT · сайклинг…</div></div>
-        <div class="stat" style="width:190px"><div class="l">Тренеров</div><div class="v">${TRAINERS_DEF.length}</div><div class="d">у каждого специализация</div></div>
+        <div class="stat" style="width:190px"><div class="l">Занятий сегодня</div><div class="v" data-num="${stats}">${stats}</div><div class="d">в залах клуба</div></div>
+        <div class="stat" style="width:190px"><div class="l">Направлений</div><div class="v" data-num="${DIRS.length}">${DIRS.length}</div><div class="d">йога · HIIT · сайклинг…</div></div>
+        <div class="stat" style="width:190px"><div class="l">Тренеров</div><div class="v" data-num="${TRAINERS_DEF.length}">${TRAINERS_DEF.length}</div><div class="d">у каждого специализация</div></div>
       </div>
     </div>
-    ${phBlock('HIIT',true)}
+    <div class="heroPic">
+      ${phBlock('HIIT',true,'hero')}
+      <div class="heroTag"><span class="live"></span><div><b>Открыто сейчас</b><span>6 залов · до 23:00</span></div></div>
+    </div>
   </div>
   <div class="sec">
     <div style="display:flex;align-items:center;margin-bottom:18px;"><div class="h2">Направления</div><div class="sp"></div><a class="bm-med" data-go="#/schedule" style="cursor:pointer">Все виды занятий ›</a></div>
-    <div class="grid4">${DIRS.map(d=>`
+    <div class="grid3">${DIRS.map(d=>`
       <div class="cc" style="cursor:pointer" data-go="#/schedule">${phBlock(d)}<div class="h3">${d}</div><div class="bs t2">${DB.sessions.filter(s=>s.dir===d).length} занятий на этой неделе</div></div>`).join('')}
     </div>
   </div>
@@ -462,7 +378,7 @@ function allTariffs(){ return TARIFFS_DEF.concat(DB.tariffsCustom||[]); }
 function vTariffs(){
   const ts=allTariffs();
   return `
-  <div class="hero" style="position:relative;height:300px;overflow:hidden;background:linear-gradient(120deg,#3A1F0E,#7A3E1A 62%,#4E2A12);">
+  <div class="hero pageHero" style="position:relative;height:320px;overflow:hidden;">
     <div style="position:relative;padding:64px 40px;display:flex;flex-direction:column;gap:12px;max-width:760px;">
       ${chip('UC-01 · US-02 · FR-03 · предусловие: клиент зарегистрирован')}
       <div class="disp2">Тарифы клуба</div>
