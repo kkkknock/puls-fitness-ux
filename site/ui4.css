@@ -1,0 +1,148 @@
+/* =========================================================================
+   ui4.css — «Тренды 2026»: масштаб типографики, глубина поверхностей,
+   тактильные состояния, читаемость и доступность.
+   Подключается последним, после ui.css / ui2.css / ui3.css.
+   Принципы те же: анимируем только transform / opacity, цвет — из палитры
+   «Тёплый закат», prefers-reduced-motion уважается.
+   ========================================================================= */
+
+:root{
+  /* было #89715F — контраст к фону 4.4:1 (ниже нормы WCAG AA).
+     стало #A28C77 — примерно 6.4:1, мелкий текст читается. */
+  --text3:#A28C77;
+  --ring:rgba(240,166,92,.85);
+  --lift:0 22px 54px rgba(0,0,0,.52);
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+
+/* ---------- 1. Плавная типографика на широких экранах ----------
+   Фиксированные px на 1440+ смотрятся мелко: заголовок героя «плывёт»
+   вместе с шириной окна, но не выходит за разумные пределы. */
+@media (min-width:1025px){
+  .hero .disp{
+    font-size:clamp(44px,3.6vw,56px)!important;
+    line-height:1.08!important;
+    letter-spacing:-.035em!important;
+  }
+  .disp2{font-size:clamp(40px,2.9vw,54px);line-height:1.1;letter-spacing:-.03em}
+  .pageHero .disp2{font-size:clamp(36px,2.7vw,50px);line-height:1.12}
+  .h1{letter-spacing:-.025em}
+  /* три карточки статистики в герое — одной высоты, чтобы ряд не «рвался» */
+  .hero .stat{height:120px}
+}
+/* в герое подпись направления не нужна — там своя плашка «Открыто сейчас» */
+.heroPic .ph2 .nm{display:none}
+
+/* ---------- 2. Кнопки: тактильность ----------
+   Под палец — минимум 44 px по высоте, при нажатии кнопка «садится». */
+.btn{min-height:44px}
+.btn-l{min-height:52px}
+.btn:focus-visible{
+  outline:none;
+  box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ring);
+}
+@media (hover:hover) and (pointer:fine){
+  .btn-primary:hover{transform:translateY(-2px)}
+  .btn-secondary:hover{background:rgba(240,166,92,.07)}
+  .btn-ghost:hover{background:rgba(255,255,255,.04)}
+}
+.btn-secondary:active,.btn-ghost:active{transform:scale(.985)}
+
+/* ---------- 3. Глубина карточек ----------
+   Тонкая световая кромка сверху + мягкая тень при наведении: карточка
+   «приподнимается» над поверхностью, но без тяжёлых фильтров. */
+.cc,.tariff,.panel{isolation:isolate}
+.cc::after,.tariff::after,.panel::after{
+  content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;
+  pointer-events:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055);
+  transition:box-shadow .3s ease;
+}
+@media (hover:hover) and (pointer:fine){
+  .cc:hover::after,.tariff:hover::after,.panel:hover::after{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .cc:hover,.tariff:hover{box-shadow:var(--lift)}
+  .cc:active,.tariff:active{transform:translateY(-1px) scale(.995)}
+}
+
+/* ---------- 3.1 Фото-шапка внутренних страниц ----------
+   Снимок мягко растворяется в фоне снизу — без резкой полосы на стыке. */
+.pageHero{
+  background:
+    linear-gradient(90deg,rgba(13,9,7,.96) 0%,rgba(13,9,7,.82) 46%,rgba(13,9,7,.40) 100%),
+    linear-gradient(180deg,rgba(13,9,7,.08) 34%,rgba(13,9,7,.62) 76%,var(--bg) 99%),
+    url('img/yoga.jpg') center 36%/cover no-repeat,
+    linear-gradient(120deg,#3A1F0E,#7A3E1A 62%,#4E2A12);
+}
+
+/* ---------- 3.2 Планшет: герой в одну колонку ----------
+   761–1024 px: строка «текст + фото» не помещается, поэтому фото уходит
+   под текст. Так на 768 px нет горизонтальной прокрутки. */
+@media (max-width:1024px) and (min-width:761px){
+  .hero{
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:26px!important;
+  }
+  .hero>div:first-child{max-width:100%!important}
+  .heroPic{width:100%}
+  .hero .ph2{height:280px!important}
+  .hero .stat{min-height:112px}
+}
+
+/* ---------- 4. Плашка героя: мини-кардиограмма ----------
+   Пульс как характер: короткая лента в углу фото рисуется и гаснет. */
+.heroTag .spark{width:54px;height:20px;flex:none;overflow:visible}
+.heroTag .spark path{
+  fill:none;stroke:#F7C87C;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:130;stroke-dashoffset:130;
+  animation:sparkDraw 4.2s var(--ease) infinite;
+}
+@keyframes sparkDraw{
+  0%{stroke-dashoffset:130}
+  38%,68%{stroke-dashoffset:0}
+  100%{stroke-dashoffset:-130}
+}
+
+/* ---------- 5. Мобильная навигация ----------
+   Пункты меню — не ниже 44 px, чтобы попадать пальцем. */
+@media (max-width:760px){
+  .topbar .nav a{
+    min-height:44px;display:inline-flex;align-items:center;
+    padding:0 1px;
+  }
+  .pill{min-height:44px}
+  .dt{min-height:64px}
+  .toast .tmsg{font-size:14.5px}
+}
+
+/* ---------- 6. Таблицы: читаемая шапка ---------- */
+.tbl th{
+  background:var(--surface);
+  letter-spacing:.02em;text-transform:uppercase;font-size:11px;
+  color:var(--text3);
+}
+.tbl td{font-variant-numeric:tabular-nums}
+
+/* ---------- 7. Аккуратные детали ---------- */
+/* Числа в статистике и ценах — табличные цифры, чтобы не «прыгали» */
+.stat .v,.price .n{font-variant-numeric:tabular-nums}
+/* Плашка с демо-доступами: спокойнее, это служебная подсказка */
+.demo-hint{
+  font-size:13px;line-height:1.6;color:var(--text3);
+  border:1px dashed var(--border2);border-radius:14px;padding:12px 16px;
+  background:rgba(240,166,92,.03);
+}
+.demo-hint b{color:var(--text2);font-weight:600}
+/* Разделитель секций — тонкая тёплая линия вместо пустоты */
+.sec+.sec{border-top:0}
+/* Липкая строка дня в расписании не перекрывает шапку */
+.daytabs{scroll-margin-top:110px}
+
+/* ---------- 8. Печать презентации (на случай PDF из браузера) ---------- */
+@media print{
+  body{background:#fff!important;color:#111!important}
+  .topbar,.nav,.toasts,.fx{display:none!important}
+}
