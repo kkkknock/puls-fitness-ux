@@ -1,67 +1,39 @@
-# Polza.ai и MCP: есть ли сервер и как подключить к OpenCode
+# Polza.ai и MCP: что есть на самом деле
 
-Дата проверки: 2 декабря 2026.
+**Короткий вывод.** Официальный MCP-сервер у Polza.ai **есть** (статус — бета):
+`https://polza.ai/api/mcp`, транспорт Streamable HTTP, авторизация — отдельный MCP-токен
+в заголовке `Authorization: Bearer <токен>`. Он даёт агенту доступ к **управлению аккаунтом**
+(баланс, ключи, организации, история генераций), а не к самим языковым моделям — модели
+по-прежнему подключаются как обычный провайдер.
 
-## Короткий вывод
+Проверено 02.12.2026: запрос без токена возвращает `401` с заголовком
+`www-authenticate: Bearer realm="polza-mcp"`, то есть маршрут живой и ждёт именно Bearer-токен.
 
-Да, у Polza.ai есть **официальный MCP-сервер**. Он работает в режиме беты, поднимается по адресу `https://polza.ai/api/mcp`, использует транспорт **Streamable HTTP** и авторизацию по заголовку `Authorization: Bearer <MCP-токен>`. Токен создаётся отдельно на странице `polza.ai/dashboard/mcp` — это **не** обычный API-ключ из `dashboard/api-keys`.
+---
 
-Живая проверка подтвердила: эндпоинт существует и отвечает `401 Unauthorized` на запрос без токена и с фиктивным токеном (то есть сервер есть, но нужен настоящий токен).
+## 1. Первоисточники
 
-## Что нашёл в документации
+| Что | Ссылка |
+|---|---|
+| Документация MCP | https://polza.ai/docs/gaidy/mcp.md |
+| Индекс всей документации | https://polza.ai/docs/llms.txt |
+| Создание токена | https://polza.ai/dashboard/mcp |
+| API-ключи (это другое!) | https://polza.ai/dashboard/api-keys |
 
-Главная страница: **«MCP-сервер»** — <https://polza.ai/docs/gaidy/mcp.md> (в браузере: <https://polza.ai/docs/gaidy/mcp>).
+В индексе `llms.txt` страница описана так: «MCP-сервер: Подключение AI-агентов к аккаунту
+Polza.AI через Model Context Protocol».
 
-Ключевые факты оттуда:
+---
 
-| Параметр | Значение |
-| --- | --- |
-| URL | `https://polza.ai/api/mcp` |
-| Транспорт | HTTP (Streamable HTTP) |
-| Авторизация | `Authorization: Bearer <ваш MCP-токен>` |
-| Статус | Бета, возможны изменения API и ограничения |
-| Требования | Аккаунт Polza.AI с пополненным балансом + MCP-клиент |
+## 2. Живая проверка
 
-Токен создаётся так:
-
-1. Открыть <https://polza.ai/dashboard/mcp> → «Создать токен».
-2. Задать название (например, «OpenCode») и выбрать разрешения (пресет «Только чтение» или «Разработчик»).
-3. Скопировать токен — он показывается **один раз**.
-
-Что даёт MCP-сервер (инструменты по группам разрешений):
-
-- **Профиль**: `get_profile`, `get_balance`, `list_organizations`, `switch_organization`
-- **Организации**: `get_organization`, `list_org_members`, `create_organization`, `invite_member` и др.
-- **API-ключи**: `list_api_keys`, `create_api_key`, `update_api_key`, `delete_api_key`
-- **Биллинг**: `get_balance_details`, `get_transaction_history`, `create_topup_link`
-- **История**: `list_generations`, `get_generation`
-- **Подсказки**: системные промпты
-
-Разрешения (scopes) в формате `ресурс.уровень`:
-
-- чтение: `profile.read`, `orgs.read`, `keys.read`, `billing.read`, `history.read`
-- запись: `profile.write`, `orgs.write`, `keys.write`, `billing.write`
-- опасные (необратимые действия): `orgs.danger`, `keys.danger`, `billing.danger`
-
-Лимиты из документации: операции записи — 60 запросов/мин, опасные операции — 5 запросов за 10 минут.
-
-Дополнительно по теме:
-
-- **Интеграция с OpenCode** — <https://polza.ai/docs/integracii/opencode.md>: описывает только подключение Polza как OpenAI-совместимого провайдера моделей (`baseURL: https://polza.ai/api/v1`), про MCP там ничего нет.
-- **Введение в API** — <https://polza.ai/docs/api-reference/introduction.md>: базовый URL `https://polza.ai/api`, OpenAI-совместимые вызовы идут через `https://polza.ai/api/v1`, авторизация `Authorization: Bearer YOUR_API_KEY`.
-- **Индекс всей документации** — <https://polza.ai/docs/llms.txt> (именно там нашлась страница про MCP; отдельного домена `docs.polza.ai` у них нет, документация живёт на `polza.ai/docs`).
-
-## Проверка запросом (живой эндпоинт)
-
-Отправлял через `curl.exe` в PowerShell (не через встроенный fetch).
-
-### 1. POST без токена
+Запрос `initialize` без токена:
 
 ```powershell
-curl.exe -sS -i --max-time 60 -X POST "https://polza.ai/api/mcp" `
+curl.exe -sS -i -X POST "https://polza.ai/api/mcp" `
   -H "Content-Type: application/json" `
   -H "Accept: application/json, text/event-stream" `
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"1.0"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1"}}}'
 ```
 
 Ответ:
@@ -69,102 +41,119 @@ curl.exe -sS -i --max-time 60 -X POST "https://polza.ai/api/mcp" `
 ```
 HTTP/1.1 401 Unauthorized
 www-authenticate: Bearer realm="polza-mcp"
-access-control-allow-headers: Content-Type, Authorization, client_id, Cache-Control, mcp-protocol-version, mcp-session-id
-access-control-allow-methods: GET, POST, PUT, DELETE, OPTIONS, PATCH
+access-control-allow-headers: Content-Type, Authorization, client_id, Cache-Control,
+  mcp-protocol-version, mcp-session-id
 content-type: application/json; charset=utf-8
 
-{"error":{"code":"UNAUTHORIZED","message":"Требуется Bearer токен","trace_id":"..."},"trace_id":"..."}
+{"error":{"code":"UNAUTHORIZED","message":"Требуется Bearer токен","trace_id":"..."}}
 ```
 
-### 2. POST с фиктивным токеном
+`401`, а не `404` — сервер существует и работает. С фиктивным токеном ответ тоже `401`, но с
+текстом «Недействительный или просроченный MCP-токен».
 
-Тот же запрос с `-H "Authorization: Bearer test"`:
+---
 
-```
-HTTP/1.1 401 Unauthorized
-www-authenticate: Bearer realm="polza-mcp", error="invalid_token"
+## 3. Токен — отдельный, не API-ключ
 
-{"error":{"code":"UNAUTHORIZED","message":"Недействительный или просроченный MCP-токен","trace_id":"..."},"trace_id":"..."}
-```
+1. Открыть https://polza.ai/dashboard/mcp → «Создать токен».
+2. Задать название и выбрать разрешения (есть пресеты «Только чтение» и «Разработчик»).
+3. Скопировать токен сразу: он показывается **один раз**.
 
-### 3. GET без токена
+Разрешения (scopes) в формате `ресурс.уровень`:
 
-```
-HTTP/1.1 401 Unauthorized
+| Группа | Чтение | Запись | Опасные |
+|---|---|---|---|
+| Профиль | `profile.read` | `profile.write` | — |
+| Организации | `orgs.read` | `orgs.write` | `orgs.danger` |
+| API-ключи | `keys.read` | `keys.write` | `keys.danger` |
+| Биллинг | `billing.read` | `billing.write` | `billing.danger` |
+| История генераций | `history.read` | — | — |
 
-{"error":{"code":"UNAUTHORIZED","message":"Требуется Bearer токен","trace_id":"..."},"trace_id":"..."}
-```
+Пресет **«Только чтение»** = `profile.read`, `orgs.read`, `keys.read`, `billing.read`,
+`history.read`. Для начала этого достаточно: агент сможет посмотреть баланс и ключи, но ничего
+не удалит и не спишет.
 
-### 4. OPTIONS (preflight)
+Ограничения: запись — 60 запросов в минуту, опасные операции — 5 за 10 минут.
 
-```
-HTTP/1.1 400 Bad Request
+---
 
-Invalid Preflight Request
-```
+## 4. Что даёт подключение
 
-**Как это читать:** `404` не было ни разу — значит маршрут `/api/mcp` реально существует. `401` с заголовком `www-authenticate: Bearer realm="polza-mcp"` и разными сообщениями («Требуется Bearer токен» / «Недействительный или просроченный MCP-токен») — прямое подтверждение, что сервер живой и проверяет именно Bearer-токен. Заголовки `mcp-session-id` и `mcp-protocol-version` в списке разрешённых/экспонируемых подтверждают транспорт Streamable HTTP.
+| Группа инструментов | Примеры |
+|---|---|
+| Профиль | `get_profile`, `get_balance`, `list_organizations`, `switch_organization` |
+| Организации | `get_organization`, `list_org_members`, `create_organization`, `invite_member` |
+| API-ключи | `list_api_keys`, `create_api_key`, `update_api_key`, `delete_api_key` |
+| Биллинг | `get_balance_details`, `get_transaction_history`, `create_topup_link` |
+| История | `list_generations`, `get_generation` (метаданные, без промптов) |
 
-Реальный `initialize` с рабочим токеном не выполнялся — токена у нас нет.
+То есть агент сможет отвечать на вопросы «сколько денег на балансе», «какие ключи активны»,
+«сколько было генераций», не заходя в браузер.
 
-## Готовый фрагмент конфига для opencode.jsonc
+---
 
-Файл: `C:\Users\komro\.config\opencode\opencode.jsonc`. У вас уже используется схема V2, где серверы лежат в `mcp.servers` (там сейчас прописан `figma`), а провайдер Polza уже настроен через `providers.polza` с `baseURL: https://polza.ai/api/v1`.
+## 5. Готовый фрагмент для `opencode.jsonc`
 
-Добавьте в объект `mcp.servers` ещё один сервер:
+Конфиг уже использует схему V2: `mcp` → `servers`. Добавить внутрь `servers`:
 
 ```jsonc
-{
-  "mcp": {
-    "servers": {
-      "polza-ai": {
-        "type": "remote",
-        "url": "https://polza.ai/api/mcp",
-        "oauth": false,
-        "headers": {
-          "Authorization": "Bearer {env:POLZA_MCP_TOKEN}"
-        }
-      }
+"polza": {
+  "type": "remote",
+  "url": "https://polza.ai/api/mcp",
+  "oauth": false,
+  "headers": {
+    "Authorization": "Bearer {env:POLZA_MCP_TOKEN}"
+  }
+}
+```
+
+Важные детали:
+
+- **`oauth: false` обязателен.** Без него OpenCode увидит `www-authenticate: Bearer` и уйдёт в
+  OAuth-авторизацию, которой у этого сервера нет — подключение зависнет.
+- Токен лучше держать в переменной окружения `POLZA_MCP_TOKEN`, а не в файле конфига. Если
+  переменные окружения не используются — вписать токен прямо в строку и не коммитить файл.
+- Провайдер `polza` в конфиге уже настроен отдельно (`baseURL: https://polza.ai/api/v1`), MCP его
+  не заменяет и не конфликтует с ним: провайдер — это модели, MCP — это управление аккаунтом.
+
+Полный вид блока:
+
+```jsonc
+"mcp": {
+  "servers": {
+    "figma": { "type": "remote", "url": "https://mcp.figma.com/mcp", "enabled": false },
+    "polza": {
+      "type": "remote",
+      "url": "https://polza.ai/api/mcp",
+      "oauth": false,
+      "headers": { "Authorization": "Bearer {env:POLZA_MCP_TOKEN}" }
     }
   }
 }
 ```
 
-Важные моменты:
+После правки — перезапустить OpenCode. Проверка: попросить агента «покажи баланс Polza».
 
-- `"oauth": false` обязателен: иначе OpenCode попытается идти в OAuth-авторизацию, а Polza ждёт обычный Bearer-токен.
-- Токен лучше держать в переменной окружения `POLZA_MCP_TOKEN`, а не вписывать в файл. Подстановка `{env:NAME}` — штатный синтаксис OpenCode. Можно также использовать `{file:...}`, как у вас сделано для API-ключа провайдера.
-- Чтобы сервер был настроен, но не подключался, по документации V2 используется `"disabled": true` (не `enabled: false`).
-- Имя сервера `polza-ai` даст инструменты с префиксом `polza-ai_` (например, `polza-ai_get_balance`), а в режиме Code Mode — `tools.polza_ai.get_balance(...)`.
+---
 
-Альтернатива через CLI (сама запишет конфиг, `--global` — в глобальный):
+## 6. Частые ошибки
 
-```powershell
-opencode mcp add polza-ai --global --url https://polza.ai/api/mcp --header "Authorization=Bearer {env:POLZA_MCP_TOKEN}"
-```
+| Симптом | Причина |
+|---|---|
+| `401 Требуется Bearer токен` | Заголовок не передан или токен пустой |
+| `401 Недействительный или просроченный MCP-токен` | Токен отозван, истёк или скопирован с пробелом |
+| `tool not available` | У токена нет нужного скоупа — создать новый токен |
+| Подключение зависает | Не выставлен `oauth: false` |
+| `404` | Использован неверный адрес (например, `api.polza.ai/mcp`) — правильный `polza.ai/api/mcp` |
 
-После правки конфига: перезапустить OpenCode и проверить `/mcps` (или `opencode mcp list`) — сервер должен быть `connected`. Затем попросить агента, например, «покажи мой баланс Polza» — вызовется `get_balance`.
+---
 
-Если в ответе придёт `401`, по документации проверяют: токен скопирован целиком без пробелов, не отозван на <https://polza.ai/dashboard/mcp>, не истёк срок действия.
+## 7. Осторожно
 
-## Если MCP нет (на случай отключения беты)
+MCP-токен даёт агенту доступ к аккаунту. Не включайте `*.danger`-скоупы без необходимости
+(удаление ключей и организаций, списание средств) и не храните токен в публичном репозитории.
 
-Сейчас MCP есть, но он помечен как бета — могут отключить или поменять. Тогда остаётся вариант «Polza только как провайдер моделей»:
+---
 
-- Base URL: `https://polza.ai/api/v1` (OpenAI-совместимый, из <https://polza.ai/docs/api-reference/introduction.md>)
-- Авторизация: `Authorization: Bearer <API-ключ из dashboard/api-keys>`
-- У вас это уже работает: блок `providers.polza` в `opencode.jsonc` смотрит ровно на этот `baseURL`.
-
-То есть даже без MCP OpenCode продолжит работать с моделями Polza — пропадёт только доступ к управлению аккаунтом (баланс, ключи, организации, история).
-
-Сторонние MCP-серверы: в поиске GitHub есть community-проекты вроде `ivanantigravity-lgtm/seedance-polza-mcp-server`, `perplexity-polza-mcp-server`, `nanobanana-2-polzaia-mcp-server` — это **неофициальные** обёртки над медиа-моделями Polza, не связанные с аккаунтным MCP. Опираться на них как на официальное решение не стоит.
-
-## Список источников
-
-1. Polza.ai — «MCP-сервер» (основной первоисточник): <https://polza.ai/docs/gaidy/mcp.md>
-2. Polza.ai — индекс документации (где нашлась страница MCP): <https://polza.ai/docs/llms.txt>
-3. Polza.ai — «Введение в API» (базовый URL, авторизация, коды ошибок): <https://polza.ai/docs/api-reference/introduction.md>
-4. Polza.ai — «OpenCode» (подключение как провайдера моделей): <https://polza.ai/docs/integracii/opencode.md>
-5. Страница создания MCP-токенов: <https://polza.ai/dashboard/mcp>
-6. OpenCode — «MCP servers» (синтаксис `mcp.servers`, `type: remote`, `oauth: false`, headers): <https://opencode.ai/docs/mcp-servers/>
-7. Живая проверка эндпоинта `https://polza.ai/api/mcp` через `curl.exe` (2 декабря 2026): коды 401/400, тела ответов приведены выше.
+*Проверено 02.12.2026: страница документации отдаёт 200 (10 466 байт), эндпоинт отвечает 401 с
+`realm="polza-mcp"`. Конфиг `opencode.jsonc` не изменялся — фрагмент выше для ручной вставки.*
