@@ -157,10 +157,10 @@ const TARIFFS_DEF=[
  {id:'unlim',name:'Безлимит',price:5990,days:30,visits:999,hot:false,feats:['Безлимит посещений','Все виды занятий','Заморозка 14 дней']}
 ];
 const TRAINERS_DEF=[
- {id:'tr1',name:'Иванов Д.',spec:'HIIT, силовая'},
- {id:'tr2',name:'Соколова А.',spec:'Йога, стретчинг'},
- {id:'tr3',name:'Орлова М.',spec:'Пилатес'},
- {id:'tr4',name:'Ким С.',spec:'Сайклинг'}
+ {id:'tr1',name:'Иванов Д.',spec:'HIIT, силовая',rate:1600,norm:60},
+ {id:'tr2',name:'Соколова А.',spec:'Йога, стретчинг',rate:1500,norm:55},
+ {id:'tr3',name:'Орлова М.',spec:'Пилатес',rate:1400,norm:50},
+ {id:'tr4',name:'Ким С.',spec:'Сайклинг',rate:1500,norm:45}
 ];
 const DIRS=['Йога','HIIT','Пилатес','Сайклинг','Стретчинг','Силовая'];
 const GRAD={'Йога':'g-Yoga','HIIT':'g-HIIT','Пилатес':'g-Pilates','Сайклинг':'g-Cycling','Стретчинг':'g-Stretch','Силовая':'g-Str'};
@@ -268,7 +268,7 @@ function renderTopbar(){
          <a data-go="#/bookings" class="navlnk ${route0()==='bookings'?'on':''}">Мои записи</a>`;
     right=`<div class="badge badge-green">Клиент · ${esc(USER.name.split(' ')[0])}</div><div class="avatar" data-go="#/cabinet" style="cursor:pointer">${esc(USER.initials)}</div>`;
   }else if(USER.role==='trainer'){
-    nav=`<a data-go="#/t1" class="navlnk ${route0().startsWith('t')?'on':''}">Мои занятия</a>`;
+    nav=`<a data-go="#/t1" class="navlnk ${route0().startsWith('t')?'on':''}">Кабинет</a>`;
     right=`<div class="badge badge-info">Тренер · ${esc(USER.name.split(' ')[0])}</div><div class="avatar" data-go="#/t1" style="cursor:pointer">${esc(USER.initials)}</div>`;
   }else{
     nav=`<a data-go="#/a1" class="navlnk ${route0()==='a1'?'on':''}">Обзор</a>
@@ -422,6 +422,11 @@ const ACT={
   saveMarks(el){ saveMarks(el.getAttribute('data-id')); },
   delSession(el){ delSession(el.getAttribute('data-id')); },
   delTariff(el){ delTariff(el.getAttribute('data-id')); },
+  tDay(el){ TSTATE.day=el.getAttribute('data-v'); renderT1(); },
+  tMonth(el){ const d=+el.getAttribute('data-v'); const [y,m]=TSTATE.m.split('-').map(Number); const nd=new Date(y,m-1+d,1); TSTATE.m=tMonthKey(nd); TSTATE.day=dkey(nd); renderT1(); },
+  tNow(){ const n=new Date(); TSTATE.m=tMonthKey(n); TSTATE.day=dkey(n); renderT1(); },
+  trainerCancelAsk(el){ trainerCancelAsk(el.getAttribute('data-id')); },
+  trainerCancelDo(el){ trainerCancelDo(el.getAttribute('data-id')); },
   pickDay(el){
     const v=el.getAttribute('data-v');
     if(A2.days.includes(v)){
@@ -782,44 +787,121 @@ function vCabinet(){
 }
 
 /* ============ ТРЕНЕР (UC-04, US-03) ============ */
+/* ---------- T-01: кабинет тренера ----------
+   Календарь и блок «часы / доход» — расширение интерфейса (в ТЗ расчёт
+   зарплаты не входит), поэтому метрики явно подписаны как демонстрационные. */
+const MONGEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MONNOM=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const WD=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const WD7=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+let TSTATE={m:null,day:null};
+function tMonthKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
+function fmtH(n){ return (Math.round(n*10)/10).toLocaleString('ru'); }
+function renderT1(){ const el=$('#view'); if(el) el.innerHTML=vT1(); }
 function vT1(){
-  const today=dkey(new Date());
-  const mine=DB.sessions.filter(s=>s.trainerId===USER.trainerId&&s.date>=today).sort((a,b)=>a.date===b.date?(a.time<b.time?-1:1):(a.date<b.date?-1:1));
-  const toMark=mine.filter(s=>s.date===today&&activeBookings(s.id).length>0&&!DB.att[s.id]);
-  return `<div class="sec" style="padding-top:36px;max-width:1020px;">
-    <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;">
-      ${chip('T-01 · UC-04 · US-03 · Кабинет тренера')}
+  const now=new Date();
+  const t=TRAINERS_DEF.find(x=>x.id===USER.trainerId)||{name:'',spec:'',rate:1500,norm:60};
+  const mineAll=DB.sessions.filter(s=>s.trainerId===USER.trainerId);
+  if(!TSTATE.m) TSTATE.m=tMonthKey(now);
+  const [yy,mm]=TSTATE.m.split('-').map(Number);
+  if(!TSTATE.day||TSTATE.day.slice(0,7)!==TSTATE.m) TSTATE.day=(tMonthKey(now)===TSTATE.m)?dkey(now):yy+'-'+pad(mm)+'-01';
+  const inMonth=mineAll.filter(s=>s.date.slice(0,7)===TSTATE.m);
+  const done=inMonth.filter(s=>sessEnd(s)<=now);
+  const hours=done.reduce((a,s)=>a+(s.dur||60)/60,0);
+  const income=Math.round(hours*t.rate);
+  const left=Math.max(0,Math.round((t.norm-hours)*10)/10);
+  const today=dkey(now);
+  const byDate={}; inMonth.forEach(s=>{ (byDate[s.date]=byDate[s.date]||[]).push(s); });
+  const first=new Date(yy,mm-1,1), startPad=(first.getDay()+6)%7, dim=new Date(yy,mm,0).getDate();
+  let cells='';
+  for(let i=0;i<startPad;i++) cells+='<div class="cd mut"></div>';
+  for(let d=1;d<=dim;d++){
+    const dv=yy+'-'+pad(mm)+'-'+pad(d), arr=byDate[dv]||[];
+    const cls='cd'+(dv===today?' today':'')+(dv===TSTATE.day?' sel':'');
+    cells+=`<div class="${cls}" data-act="tDay" data-v="${dv}"><div class="dn">${d}</div>
+      ${arr.length?`<div class="cdots">${arr.slice(0,4).map(()=>'<i class="cdot"></i>').join('')}${arr.length>4?`<span class="cnum">+${arr.length-4}</span>`:''}</div>
+      <div class="cnum">${arr.length} ${plural(arr.length,'занятие','занятия','занятий')}</div>`:''}</div>`;
+  }
+  const tail=(7-((startPad+dim)%7))%7;
+  for(let i=0;i<tail;i++) cells+='<div class="cd mut"></div>';
+  const dayList=(byDate[TSTATE.day]||[]).slice().sort((a,b)=>a.time<b.time?-1:1);
+  const dd=new Date(TSTATE.day+'T00:00');
+  const todayClients=mineAll.filter(s=>s.date===today).reduce((a,s)=>a+activeBookings(s.id).length,0);
+  const monthSessIds=new Set(inMonth.map(s=>s.id));
+  const clientsMonth=new Set(DB.bookings.filter(b=>monthSessIds.has(b.sessId)).map(b=>b.userId)).size;
+  return `<div class="sec" style="padding-top:36px;max-width:1120px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;flex-wrap:wrap;">
+      <div class="h2" style="margin:0">Кабинет тренера</div>
+      <div class="badge badge-neutral">T-01 · UC-04</div>
+      <div class="badge badge-warn">расширения · вне ТЗ</div>
       <div class="sp"></div><div class="btn btn-m btn-ghost" data-act="logout">Выйти</div>
     </div>
-    <div class="grid3" style="margin-bottom:20px">
-      <div class="stat"><div class="l">Занятий впереди</div><div class="v">${mine.length}</div><div class="d">на ближайшие дни</div></div>
-      <div class="stat"><div class="l">Нужна отметка</div><div class="v">${toMark.length}</div><div class="d">сегодняшние группы</div></div>
-      <div class="stat"><div class="l">Специализация</div><div class="v" style="font-size:20px">${esc(TRAINERS_DEF.find(t=>t.id===USER.trainerId).spec)}</div><div class="d">профиль тренера</div></div>
+    <div class="bs t2" style="margin-bottom:18px">${esc(USER.name)} · ${esc(t.spec)} · сегодня записано клиентов: ${todayClients}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:14px;margin-bottom:8px">
+      <div class="stat"><div class="l">Занятий в месяце</div><div class="v">${inMonth.length}</div><div class="d">${done.length} проведено</div></div>
+      <div class="stat"><div class="l">Часов проведено</div><div class="v">${fmtH(hours)}</div><div class="d">норма ${t.norm} ч в месяц</div></div>
+      <div class="stat"><div class="l">Клиентов в месяце</div><div class="v">${clientsMonth}</div><div class="d">уникальных записей</div></div>
+      <div class="stat"><div class="l">Доход за месяц</div><div class="v">${income.toLocaleString('ru')}\u00A0₽</div><div class="d">демо-ставка ${t.rate}\u00A0₽/час</div></div>
+      <div class="stat"><div class="l">Осталось до нормы</div><div class="v">${fmtH(left)}</div><div class="d">часов в месяце</div></div>
     </div>
-    ${mine.length?mine.map(s=>{
-      const n=activeBookings(s.id).length, marked=!!DB.att[s.id];
-      return `<div class="brow">
-        <div class="dchip"><div class="dd">${pad(new Date(s.date+'T00:00').getDate())}</div><div class="mm">${MON[new Date(s.date+'T00:00').getMonth()].slice(0,3)}</div></div>
-        <div class="mid"><div class="bs-med">${esc(s.name)} · ${s.time}–${fmtHM(sessEnd(s))}</div><div class="cap t3">${esc(s.hall)} · клиентов: ${n} из ${s.cap}</div></div>
-        ${marked?'<div class="badge badge-green">Отмечено</div>':''}
-        <div class="btn btn-m ${n?'btn-primary':'btn-secondary'}" style="${n?'':'opacity:.5'}" data-go="${n?'#/t2/'+s.id:'#'}">Клиенты</div>
-      </div>`;
-    }).join(''):'<div class="panel">Занятий нет</div>'}
+    <div class="bs t3" style="margin-bottom:20px">Доход и норма часов — демонстрационная метрика расширения. В ТЗ расчёт зарплаты не входит, на защите это подаётся как «сверх ТЗ».</div>
+
+    <div class="panel" style="margin-bottom:20px">
+      <div class="calhead" style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <div class="h3" style="margin:0;flex:1;min-width:160px">${MONNOM[mm-1]} ${yy}</div>
+        <div class="badge badge-warn">календарь · вне ТЗ</div>
+        <div class="btn btn-m btn-ghost" data-act="tMonth" data-v="-1" aria-label="Предыдущий месяц">‹</div>
+        <div class="btn btn-m btn-ghost" data-act="tMonth" data-v="1" aria-label="Следующий месяц">›</div>
+        <div class="btn btn-m btn-secondary" data-act="tNow">Сегодня</div>
+      </div>
+      <div class="calhd">${WD7.map(w=>`<div class="cw">${w}</div>`).join('')}</div>
+      <div class="cal">
+        ${cells}
+      </div>
+      ${inMonth.length?'':'<div class="bs t2" style="margin-top:12px">В этом месяце занятий нет. Расписание появится, когда администратор назначит занятия.</div>'}
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+        <div class="h3" style="margin:0;flex:1">${dd.getDate()} ${MONGEN[dd.getMonth()]}, ${WD[dd.getDay()]}</div>
+        <div class="badge badge-neutral">${dayList.length} ${plural(dayList.length,'занятие','занятия','занятий')}</div>
+      </div>
+      ${dayList.length?dayList.map(s=>{
+        const n=activeBookings(s.id).length, marked=!!DB.att[s.id];
+        const needMark=s.date===today&&n>0&&!marked;
+        return `<div class="brow trow" style="align-items:center">
+          <div class="dchip" style="min-width:64px"><div class="dd" style="font-size:14px">${s.time}</div><div class="mm">${fmtHM(sessEnd(s))}</div></div>
+          <div class="mid"><div class="bs-med">${esc(s.name)}</div><div class="cap t3">${esc(s.hall)} · ${n} из ${s.cap} · ${esc(trainerName(s.trainerId))}</div></div>
+          ${marked?'<div class="badge badge-green" style="margin-right:10px">Отмечено</div>':needMark?'<div class="badge badge-warn" style="margin-right:10px">Нужна отметка</div>':''}
+          <div class="btn btn-m ${n?'btn-primary':'btn-secondary'}" style="${n?'':'opacity:.6'}" data-go="${n?(needMark?'#/t3/':'#/t2/')+s.id:'#/t2/'+s.id}">${n?(needMark?'Отметить · '+n:'Клиенты · '+n):'Нет записей'}</div>
+        </div>`;
+      }).join(''):'<div class="bs t2">В этот день занятий нет. Выберите другой день в календаре.</div>'}
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <div class="bs-med" style="margin-bottom:8px">Расширения прототипа (вне ТЗ)</div>
+      <div class="bs t2">Календарь месяца, демо-метрики дохода/нормы часов и отмена записи тренером не входят в ТЗ (CON-01). Они добавлены для целостности интерфейса и помечены бейджем «вне ТЗ»; обязательные функции UC-04 работают без них.</div>
+    </div>
   </div>`;
 }
 function vT2(sid){
   const s=DB.sessions.find(x=>x.id===sid&&x.trainerId===USER.trainerId); if(!s) return v404();
+  const started=sessStart(s)<=new Date();
   const list=activeBookings(s.id).map(b=>({b,u:DB.users.find(x=>x.id===b.userId)})).filter(x=>x.u);
   return `<div class="sec" style="padding-top:36px;max-width:1020px;">
-    <div class="back" data-go="#/t1">‹ Мои занятия</div>
+    <div class="back" data-go="#/t1">‹ Кабинет тренера</div>
     ${chip('T-02 · UC-04 · Клиенты занятия')}
     <div class="panel" style="margin-top:16px">
       <div style="display:flex;align-items:center;gap:12px"><div class="h3" style="flex:1">${esc(s.name)} · ${s.time}</div><div class="badge badge-neutral">${fmtD(new Date(s.date+'T00:00'))} · ${esc(s.hall)}</div></div>
-      <div class="tbl wrap"><table class="tbl"><tr><th>Клиент</th><th>Email</th><th>Записан</th><th></th></tr>
+      <div class="tbl wrap"><table class="tbl"><tr><th>Клиент</th><th>Email</th><th>Записан</th><th>Статус</th><th></th></tr>
       ${list.length?list.map(({b,u})=>`<tr><td>${esc(u.name)}</td><td class="t2">${esc(u.email)}</td><td class="t2">${new Date(b.created).toLocaleDateString('ru')}</td>
-        <td><span class="badge ${DB.att[s.id]&&DB.att[s.id][u.id]?'badge-green':'badge-neutral'}">${DB.att[s.id]&&DB.att[s.id][u.id]?'отмечен':'ожидает'}</span></td></tr>`).join('')
-        :'<tr><td colspan="4" class="t2">Клиенты ещё не записаны</td></tr>'}</table></div>
+        <td><span class="badge ${DB.att[s.id]&&DB.att[s.id][u.id]?'badge-green':'badge-neutral'}">${DB.att[s.id]&&DB.att[s.id][u.id]?'отмечен':'ожидает'}</span></td>
+        <td>${(!started&&!(DB.att[s.id]&&DB.att[s.id][u.id]))
+          ?`<span class="t-danger" style="cursor:pointer" data-act="trainerCancelAsk" data-id="${b.id}">отменить</span>`
+          :'<span class="t3">—</span>'}</td></tr>`).join('')
+        :'<tr><td colspan="5" class="t2">Клиенты ещё не записаны</td></tr>'}</table></div>
       ${list.length?`<div class="btn btn-m btn-primary" data-go="#/t3/${s.id}" style="align-self:flex-start">Открыть отметку посещения</div>`:''}
+      <div class="bs t3" style="margin-top:14px">Тренер может отменить запись до начала занятия — посещение вернётся на абонемент клиента. После начала занятия и после отметки отмена недоступна.</div>
     </div></div>`;
 }
 let marks={};
@@ -846,12 +928,57 @@ function setMark(sid,uid,v){ marks[uid]=v; document.querySelectorAll(`[data-uid=
   b.classList.toggle('on-p',b.getAttribute('data-v')==='present'&&v==='present');
   b.classList.toggle('on-a',b.getAttribute('data-v')==='absent'&&v==='absent'); }); }
 function saveMarks(sid){
-  DB.att[sid]=JSON.parse(JSON.stringify(marks)); 
-  const s=DB.sessions.find(x=>x.id===sid);
-  Object.entries(marks).forEach(([uid,st])=>{
-    DB.history.push({userId:uid,date:s.date,time:s.time,name:s.name,trainer:trainerName(s.trainerId),status:st});
-  });
-  save(); toast('Посещаемость сохранена — история клиентов обновлена (FR-06)','ok'); location.hash='#/t1';
+  // Альтернативный поток UC-04: сбой сохранения. Держим копию, чтобы откатить.
+  const prevAtt=DB.att[sid]?JSON.parse(JSON.stringify(DB.att[sid])):undefined;
+  const prevHist=DB.history.length;
+  try{
+    DB.att[sid]=JSON.parse(JSON.stringify(marks));
+    const s=DB.sessions.find(x=>x.id===sid);
+    if(!s) throw new Error('занятие не найдено');
+    Object.entries(marks).forEach(([uid,st])=>{
+      DB.history.push({userId:uid,date:s.date,time:s.time,name:s.name,trainer:trainerName(s.trainerId),status:st});
+    });
+    save();
+    toast('Посещаемость сохранена — история клиентов обновлена (FR-06)','ok');
+    location.hash='#/t1';
+  }catch(err){
+    DB.history.length=prevHist;
+    if(prevAtt===undefined) delete DB.att[sid]; else DB.att[sid]=prevAtt;
+    try{ save(); }catch(_){}
+    toast('Не удалось сохранить отметки. Данные не изменены — попробуйте ещё раз','err');
+  }
+}
+/* Отмена записи клиента тренером.
+   В ТЗ такой функции нет — это расширение, но правило безопасное:
+   только своё занятие (NFR-02), только до начала, посещение возвращается клиенту. */
+function trainerCancelAsk(bid){
+  const b=DB.bookings.find(x=>x.id===bid); if(!b) return;
+  const s=DB.sessions.find(x=>x.id===b.sessId);
+  if(!s||s.trainerId!==USER.trainerId){ toast('Чужое занятие — доступ запрещён (NFR-02)','err'); return; }
+  const u=DB.users.find(x=>x.id===b.userId);
+  modal(`<div class="dialog">
+    <div class="h3">Отменить запись клиента?</div>
+    <div class="krow"><span class="bs t2">Клиент</span><span class="bs-med">${esc(u?u.name:'—')}</span></div>
+    <div class="krow"><span class="bs t2">Занятие</span><span class="bs-med">${esc(s.name)}</span></div>
+    <div class="krow"><span class="bs t2">Когда</span><span class="bs-med">${fmtD(new Date(s.date+'T00:00'))} · ${s.time}</span></div>
+    ${banner('pend','Посещение вернётся на абонемент клиента','Действие тренера · расширение вне ТЗ')}
+    <div class="btns">
+      <div class="btn btn-m btn-secondary" data-act="closeModal" style="flex:1">Оставить</div>
+      <div class="btn btn-m btn-primary" data-act="trainerCancelDo" data-id="${b.id}" style="flex:1">Отменить запись</div>
+    </div></div>`);
+}
+function trainerCancelDo(bid){
+  const b=DB.bookings.find(x=>x.id===bid);
+  if(!b||b.status!=='active'){ closeModal(); toast('Запись уже неактивна','err'); return; }
+  const s=DB.sessions.find(x=>x.id===b.sessId);
+  if(!s||s.trainerId!==USER.trainerId){ closeModal(); toast('Чужое занятие — доступ запрещён (NFR-02)','err'); return; }
+  if(sessStart(s)<=new Date()){ closeModal(); toast('Занятие уже началось — отмена недоступна','err'); return; }
+  b.status='cancelled';
+  const sub=getSub(b.userId);
+  if(sub) sub.visitsLeft=Math.min(sub.visitsTotal??sub.visitsLeft+1, sub.visitsLeft+1);
+  save(); closeModal();
+  toast('Запись отменена, посещение возвращено'+(sub?' (осталось: '+(sub.visitsLeft>=999?'∞':sub.visitsLeft)+')':''),'ok');
+  route();
 }
 
 /* ============ АДМИН (A-01..A-03) ============ */

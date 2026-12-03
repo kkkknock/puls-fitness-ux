@@ -146,3 +146,41 @@
   body{background:#fff!important;color:#111!important}
   .topbar,.nav,.toasts,.fx{display:none!important}
 }
+
+/* ---------- 9. Календарь тренера ----------
+   Сетка месяца: 7 колонок, точки-занятия, сегодня и выбранный день.
+   На мобиле ячейки ниже, счётчик занятий скрыт — остаются точки. */
+.calhd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:76px;gap:6px}
+.cal .cw{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);text-align:center;padding:2px 0 6px}
+.cal .cd{position:relative;min-height:68px;border:1px solid var(--border);border-radius:12px;padding:6px 8px;
+  background:rgba(255,255,255,.014);cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.cal .cd:hover{border-color:var(--border2);background:rgba(255,255,255,.03)}
+.cal .cd.mut{opacity:.25;cursor:default;background:transparent;border-color:transparent}
+.cal .cd.mut:hover{border-color:transparent;background:transparent}
+.cal .cd.today{border-color:rgba(240,166,92,.6)}
+.cal .cd.today .dn{color:var(--lime)}
+.cal .cd.sel{background:rgba(240,166,92,.12);border-color:var(--lime)}
+.cal .cd.sel .dn{color:var(--text)}
+.cal .dn{font-size:13px;color:var(--text2);font-weight:600;line-height:1.1}
+.cal .cdots{display:flex;align-items:center;gap:3px;margin-top:8px;flex-wrap:wrap}
+.cal .cdot{width:6px;height:6px;border-radius:50%;background:var(--lime);display:block}
+.cal .cnum{font-size:10.5px;color:var(--text3);margin-top:4px;line-height:1.2}
+.cal .cdots .cnum{margin:0 0 0 3px}
+@media (max-width:760px){
+  .calhd,.cal{gap:4px}
+  .calhd{margin-bottom:4px}
+  .cal{grid-auto-rows:52px}
+  .cal .cd{min-height:50px;padding:4px 5px;border-radius:9px}
+  .cal .dn{font-size:12px}
+  .cal .cdots{margin-top:5px}
+  .cal .cnum{display:none}
+  /* шапка календаря: месяц отдельной строкой, стрелки и «Сегодня» — под ним */
+  .calhead .h3{flex:1 1 100%;min-width:0}
+  /* строка занятия в кабинете тренера: на узком экране кнопка уходит на всю ширину */
+  .trow{flex-wrap:wrap;gap:10px}
+  .trow .mid{flex:1 1 55%;min-width:150px}
+}
+@media (max-width:560px){
+  .trow .btn{width:100%}
+}
