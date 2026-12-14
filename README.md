@@ -8,6 +8,8 @@
 **https://kkkknock.github.io/puls-fitness-ux/** — сайт опубликован через GitHub Pages, работает без локального сервера.
 Публикация идёт из ветки `gh-pages` (содержимое `site/` лежит в корне ветки), поэтому демо-доступы и все маршруты те же, что локально.
 
+Релиз первой версии: https://github.com/kkkknock/puls-fitness-ux/releases/tag/v1.0
+
 
 ## Структура репозитория
 
